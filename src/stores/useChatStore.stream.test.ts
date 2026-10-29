@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useChatStore } from './useChatStore';
-import { MsgType } from '@/sdk/types';
+import { MsgType, ContentKind } from '@/sdk/types';
 import type { ChatMessage } from './useChatStore';
 import type { IncomingMessage, StreamChunk } from '@/sdk/types';
 
@@ -9,6 +9,7 @@ import type { IncomingMessage, StreamChunk } from '@/sdk/types';
  * LLM 流式气泡生命周期回归：首片建气泡 → 分片追加（打字机）→ 正式消息同 id
  * 原地升级（全文覆盖 + 补 seq + 摘流式标记）；断连/超时中断只标注不删除，
  * 升级通道始终保留。流式全程不产生新消息计数（不进 onIncomingMessage）。
+ * 思考分片（kind=REASONING）累计进瞬态思考区，升级时清除（不落库）。
  */
 
 const STREAM_ID = '355239648642994176';
@@ -22,6 +23,8 @@ function chunk(over: Partial<StreamChunk> = {}): StreamChunk {
     recipientId: ME_ID,
     seqNo: 0,
     delta: '',
+    kind: ContentKind.ANSWER,
+    msgType: MsgType.TEXT,
     createdAt: 1700000000000,
     ...over,
   };
@@ -164,5 +167,49 @@ describe('useChatStore LLM 流式气泡', () => {
     useChatStore.getState().onStreamChunk(chunk({ seqNo: 0, delta: 'only-bot' }));
     expect(msgsOf()).toHaveLength(1);
     expect(useChatStore.getState().messages['other-peer']).toBeUndefined();
+  });
+
+  it('思考分片累计进 reasoning、正文分片累计进 content，首片正文定格思考耗时', () => {
+    useChatStore.getState().onStreamChunk(chunk({ seqNo: 0, kind: ContentKind.REASONING, delta: '先想' }));
+    useChatStore.getState().onStreamChunk(chunk({ seqNo: 1, kind: ContentKind.REASONING, delta: '一下', createdAt: 1700000003000 }));
+
+    let msgs = msgsOf();
+    expect(msgs[0].reasoning).toBe('先想一下');
+    expect(msgs[0].content).toBe('');
+    expect(msgs[0].reasoningMs).toBeUndefined();
+
+    useChatStore.getState().onStreamChunk(chunk({ seqNo: 2, delta: '答', createdAt: 1700000005000 }));
+    msgs = msgsOf();
+    expect(msgs[0].content).toBe('答');
+    expect(msgs[0].reasoning).toBe('先想一下');
+    // 思考耗时 = 首片正文时刻 − 首片思考时刻（总思考时长）
+    expect(msgs[0].reasoningMs).toBe(5000);
+    expect(msgs[0].reasoningStart).toBe(1700000000000);
+  });
+
+  it('纯思考首片也能建气泡（msgType 随流透传 MARKDOWN）', () => {
+    useChatStore.getState().onStreamChunk(chunk({
+      seqNo: 0, kind: ContentKind.REASONING, delta: '想', msgType: MsgType.MARKDOWN,
+    }));
+
+    const msgs = msgsOf();
+    expect(msgs[0].msgType).toBe(MsgType.MARKDOWN);
+    expect(msgs[0].reasoning).toBe('想');
+    expect(msgs[0].content).toBe('');
+    expect(msgs[0].streaming).toBe(true);
+  });
+
+  it('升级为正式消息时清空瞬态思考（思考不落库，历史拉取回来的消息无思考区）', () => {
+    useChatStore.getState().onStreamChunk(chunk({ seqNo: 0, kind: ContentKind.REASONING, delta: '想' }));
+    useChatStore.getState().onStreamChunk(chunk({ seqNo: 1, delta: '答' }));
+    useChatStore.getState().onIncomingMessage(formalMessage({ content: '完整正文' }));
+
+    const msgs = msgsOf();
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].content).toBe('完整正文');
+    expect(msgs[0].reasoning).toBeUndefined();
+    expect(msgs[0].reasoningStart).toBeUndefined();
+    expect(msgs[0].reasoningMs).toBeUndefined();
+    expect(msgs[0].streaming).toBeUndefined();
   });
 });

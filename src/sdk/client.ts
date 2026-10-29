@@ -4,6 +4,7 @@ import { sameOriginMediaUrl } from '@/utils/mediaUrl';
 import {
   Cmd,
   MsgType,
+  ContentKind,
   AckType,
   ConnectionState,
   OutgoingMessage,
@@ -1448,6 +1449,9 @@ export class IMClient {
           recipientId: c?.recipientId != null ? String(c.recipientId) : '',
           seqNo: Number(c?.seqNo ?? 0),
           delta: c?.delta || '',
+          // proto3 缺省：kind 0=正文（旧 bot 不设值），msgType 0 视为 TEXT
+          kind: (Number(c?.kind ?? 0) as ContentKind) || ContentKind.ANSWER,
+          msgType: (Number(c?.msgType ?? 0) as MsgType) || MsgType.TEXT,
           createdAt: (c?.createdAt != null ? Number(c.createdAt) : 0) || Date.now(),
         });
         break;

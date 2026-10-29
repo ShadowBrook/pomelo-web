@@ -110,8 +110,16 @@ export enum MsgType {
   EMOJI = 6,
   FORWARD = 8,
   REPLY = 9,
+  // Markdown 文本（LLM bot 正文；渲染走 markdown 管线，老端按纯文本降级）
+  MARKDOWN = 10,
   // 系统消息（如音视频通话记录，居中灰条渲染）
   SYSTEM = 99,
+}
+
+// LLM 流式分片的内容种类（对齐后端 stream.proto ContentKind；0=正文为 proto3 缺省）
+export enum ContentKind {
+  ANSWER = 0,
+  REASONING = 1,
 }
 
 // ACK 类型
@@ -212,10 +220,14 @@ export interface StreamChunk {
   senderId: string;
   /** 目标用户 ID（本账号） */
   recipientId: string;
-  /** 0 起始分片序号（SDK 按此去重/识别乱序，store 只管追加） */
+  /** 0 起始分片序号（思考/正文穿插共用一条单调序列，SDK 按此去重） */
   seqNo: number;
-  /** 增量文本（打字机内容，纯 append） */
+  /** 增量文本（打字机内容，纯 append；按 kind 落到正文或思考区） */
   delta: string;
+  /** 本片内容种类（思考/正文） */
+  kind: ContentKind;
+  /** 正文消息类型（TEXT/MARKDOWN，一条流一个值；0 视为 TEXT） */
+  msgType: MsgType;
   /** 服务端接收时刻（Unix 毫秒；首片时间作为气泡 timestamp） */
   createdAt: number;
 }

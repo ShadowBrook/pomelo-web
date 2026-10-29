@@ -636,6 +636,9 @@ export namespace im {
             /** MSG_TYPE_REPLY value */
             MSG_TYPE_REPLY = 9,
 
+            /** MSG_TYPE_MARKDOWN value */
+            MSG_TYPE_MARKDOWN = 10,
+
             /** MSG_TYPE_SYSTEM value */
             MSG_TYPE_SYSTEM = 99
         }
@@ -10626,6 +10629,16 @@ export namespace im {
     /** Namespace stream. */
     namespace stream {
 
+        /** ContentKind enum. */
+        enum ContentKind {
+
+            /** CONTENT_KIND_ANSWER value */
+            CONTENT_KIND_ANSWER = 0,
+
+            /** CONTENT_KIND_REASONING value */
+            CONTENT_KIND_REASONING = 1
+        }
+
         /**
          * Properties of a StreamChunk.
          * @deprecated Use im.stream.StreamChunk.$Properties instead.
@@ -10674,6 +10687,12 @@ export namespace im {
 
             /** StreamChunk ext. */
             ext: { [k: string]: string };
+
+            /** StreamChunk kind. */
+            kind: im.stream.ContentKind;
+
+            /** StreamChunk msgType. */
+            msgType: number;
 
             /**
              * Creates a new StreamChunk instance using the specified properties.
@@ -10788,6 +10807,12 @@ export namespace im {
 
                 /** StreamChunk ext */
                 ext?: ({ [k: string]: string }|null);
+
+                /** StreamChunk kind */
+                kind?: (im.stream.ContentKind|null);
+
+                /** StreamChunk msgType */
+                msgType?: (number|null);
 
                 /** Unknown fields preserved while decoding when enabled */
                 $unknowns?: Uint8Array[];

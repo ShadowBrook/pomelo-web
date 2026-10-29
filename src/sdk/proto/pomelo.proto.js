@@ -1189,6 +1189,7 @@ export const im = $root.im = (() => {
          * @property {number} MSG_TYPE_EMOJI=6 MSG_TYPE_EMOJI value
          * @property {number} MSG_TYPE_FORWARD=8 MSG_TYPE_FORWARD value
          * @property {number} MSG_TYPE_REPLY=9 MSG_TYPE_REPLY value
+         * @property {number} MSG_TYPE_MARKDOWN=10 MSG_TYPE_MARKDOWN value
          * @property {number} MSG_TYPE_SYSTEM=99 MSG_TYPE_SYSTEM value
          */
         common.MsgType = (function() {
@@ -1202,6 +1203,7 @@ export const im = $root.im = (() => {
             values[valuesById[6] = "MSG_TYPE_EMOJI"] = 6;
             values[valuesById[8] = "MSG_TYPE_FORWARD"] = 8;
             values[valuesById[9] = "MSG_TYPE_REPLY"] = 9;
+            values[valuesById[10] = "MSG_TYPE_MARKDOWN"] = 10;
             values[valuesById[99] = "MSG_TYPE_SYSTEM"] = 99;
             return values;
         })();
@@ -1577,6 +1579,10 @@ export const im = $root.im = (() => {
                     case "MSG_TYPE_REPLY":
                     case 9:
                         message.msgType = 9;
+                        break;
+                    case "MSG_TYPE_MARKDOWN":
+                    case 10:
+                        message.msgType = 10;
                         break;
                     case "MSG_TYPE_SYSTEM":
                     case 99:
@@ -29347,6 +29353,20 @@ export const im = $root.im = (() => {
          */
         const stream = {};
 
+        /**
+         * ContentKind enum.
+         * @name im.stream.ContentKind
+         * @enum {number}
+         * @property {number} CONTENT_KIND_ANSWER=0 CONTENT_KIND_ANSWER value
+         * @property {number} CONTENT_KIND_REASONING=1 CONTENT_KIND_REASONING value
+         */
+        stream.ContentKind = (function() {
+            const valuesById = $Object.create(null), values = $Object.create(valuesById);
+            values[valuesById[0] = "CONTENT_KIND_ANSWER"] = 0;
+            values[valuesById[1] = "CONTENT_KIND_REASONING"] = 1;
+            return values;
+        })();
+
         stream.StreamChunk = (function() {
 
             /**
@@ -29362,6 +29382,8 @@ export const im = $root.im = (() => {
              * @property {string|null} [finishReason] StreamChunk finishReason
              * @property {number|Long|null} [createdAt] StreamChunk createdAt
              * @property {Object.<string,string>|null} [ext] StreamChunk ext
+             * @property {im.stream.ContentKind|null} [kind] StreamChunk kind
+             * @property {number|null} [msgType] StreamChunk msgType
              * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
              */
 
@@ -29475,6 +29497,22 @@ export const im = $root.im = (() => {
             StreamChunk.prototype.ext = $util.emptyObject;
 
             /**
+             * StreamChunk kind.
+             * @member {im.stream.ContentKind} kind
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.kind = 0;
+
+            /**
+             * StreamChunk msgType.
+             * @member {number} msgType
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.msgType = 0;
+
+            /**
              * Creates a new StreamChunk instance using the specified properties.
              * @function create
              * @memberof im.stream.StreamChunk
@@ -29527,6 +29565,10 @@ export const im = $root.im = (() => {
                 if (message.ext != null && $Object.hasOwnProperty.call(message, "ext"))
                     for (let keys = $Object.keys(message.ext), i = 0; i < keys.length; ++i)
                         writer.uint32(/* id 10, wireType 2 =*/82).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.ext[keys[i]]).ldelim();
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind") && message.kind !== 0)
+                    writer.uint32(/* id 11, wireType 0 =*/88).int32(message.kind);
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType") && message.msgType !== 0)
+                    writer.uint32(/* id 12, wireType 0 =*/96).int32(message.msgType);
                 if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                     for (let i = 0; i < message.$unknowns.length; ++i)
                         writer.raw(message.$unknowns[i]);
@@ -29701,6 +29743,24 @@ export const im = $root.im = (() => {
                             message.ext[key] = value;
                             continue;
                         }
+                    case 11: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.kind = value;
+                            else
+                                delete message.kind;
+                            continue;
+                        }
+                    case 12: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.msgType = value;
+                            else
+                                delete message.msgType;
+                            continue;
+                        }
                     }
                     reader.skipType(wireType, _depth, tag);
                     if (!reader.discardUnknown) {
@@ -29784,6 +29844,12 @@ export const im = $root.im = (() => {
                         if (!$util.isString(message.ext[key[i]]))
                             return "ext: string{k:string} expected";
                 }
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                    if (typeof message.kind !== "number" || (message.kind | 0) !== message.kind)
+                        return "kind: enum value expected";
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType"))
+                    if (!$util.isInteger(message.msgType))
+                        return "msgType: integer expected";
                 return null;
             };
 
@@ -29870,6 +29936,23 @@ export const im = $root.im = (() => {
                         message.ext[keys[i]] = $String(object.ext[keys[i]]);
                     }
                 }
+                if (object.kind !== 0 && (typeof object.kind !== "string" || $root.im.stream.ContentKind[object.kind] !== 0))
+                    switch (object.kind) {
+                    case "CONTENT_KIND_ANSWER":
+                    case 0:
+                        message.kind = 0;
+                        break;
+                    case "CONTENT_KIND_REASONING":
+                    case 1:
+                        message.kind = 1;
+                        break;
+                    default:
+                        if (typeof object.kind === "number" && (object.kind | 0) === object.kind)
+                            message.kind = object.kind;
+                    }
+                if (object.msgType != null)
+                    if ($Number(object.msgType) !== 0)
+                        message.msgType = object.msgType | 0;
                 return message;
             };
 
@@ -29918,6 +30001,8 @@ export const im = $root.im = (() => {
                         object.createdAt = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
                     } else
                         object.createdAt = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    object.kind = options.enums === $String ? "CONTENT_KIND_ANSWER" : 0;
+                    object.msgType = 0;
                 }
                 if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId"))
                     if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
@@ -29966,6 +30051,10 @@ export const im = $root.im = (() => {
                         object.ext[keys2[j]] = message.ext[keys2[j]];
                     }
                 }
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                    object.kind = options.enums === $String ? $root.im.stream.ContentKind[message.kind] === $undefined ? message.kind : $root.im.stream.ContentKind[message.kind] : message.kind;
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType"))
+                    object.msgType = message.msgType;
                 return object;
             };
 

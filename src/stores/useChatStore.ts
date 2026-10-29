@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { IncomingMessage, StatusUpdate, MsgType, MessageStatus, MemberReadState, StreamChunk } from '@/sdk/types';
+import { IncomingMessage, StatusUpdate, MsgType, MessageStatus, MemberReadState, StreamChunk, ContentKind } from '@/sdk/types';
 import { generateId } from '@/sdk/protocol';
 import { getIMClient } from '@/hooks/useIMClient';
 import { useGroupStore } from '@/stores/useGroupStore';
@@ -44,6 +44,12 @@ export interface ChatMessage {
   streaming?: boolean;
   /** 流被中断（断连/bot 未收尾），保留已出内容；正式消息经 pull 补到时仍会按同 id 升级覆盖 */
   streamInterrupted?: boolean;
+  /** 思考过程文本（kind=REASONING 分片累计）：瞬态，升级/刷新后随正式消息消失（不落库） */
+  reasoning?: string;
+  /** 首片思考的服务端时刻（Unix 毫秒，算思考耗时用） */
+  reasoningStart?: number;
+  /** 思考耗时毫秒（首片正文到达时定格；思考折叠区展示「已思考 N 秒」） */
+  reasoningMs?: number;
 }
 
 interface ChatState {
@@ -204,7 +210,7 @@ function markStreamingIfUntouched(peerId: string, messageId: string): void {
   });
 }
 
-/** 流式气泡升级为正式消息（全文覆盖 + 摘流式标记 + 补 seq），未命中返回 null */
+/** 流式气泡升级为正式消息（全文覆盖 + 摘流式标记 + 补 seq + 清瞬态思考），未命中返回 null */
 function upgradeStreamingBubble(cur: ChatMessage, fresh: ChatMessage): ChatMessage | null {
   if (!cur.streaming) return null;
   return {
@@ -213,6 +219,9 @@ function upgradeStreamingBubble(cur: ChatMessage, fresh: ChatMessage): ChatMessa
     seq: fresh.seq ?? cur.seq,
     streaming: undefined,
     streamInterrupted: undefined,
+    reasoning: undefined,
+    reasoningStart: undefined,
+    reasoningMs: undefined,
   };
 }
 
@@ -458,9 +467,16 @@ export const useChatStore = create<ChatState>()(
               seq: msg.seq || cur.seq,
               status: cur.status === 'sending' ? 'sent' : cur.status,
               // 流式气泡升级：同 id（= stream_id）的正式消息经 pull 回来，
-              // 全文覆盖累计分片并摘掉流式标记（分片语义完结）
+              // 全文覆盖累计分片并摘掉流式标记（思考内容为瞬态，一并清除）
               ...(cur.streaming
-                ? { content: msg.content || cur.content, streaming: undefined, streamInterrupted: undefined }
+                ? {
+                    content: msg.content || cur.content,
+                    streaming: undefined,
+                    streamInterrupted: undefined,
+                    reasoning: undefined,
+                    reasoningStart: undefined,
+                    reasoningMs: undefined,
+                  }
                 : {}),
             };
             const next = [...existing];
@@ -484,17 +500,21 @@ export const useChatStore = create<ChatState>()(
           markStreamingIfUntouched(peerId, chunk.messageId);
         }, STREAM_WATCHDOG_MS));
 
+        const isReasoning = chunk.kind === ContentKind.REASONING;
         set((state) => {
           const existing = state.messages[peerId] || [];
           const idx = existing.findIndex((m) => m.id === chunk.messageId);
           if (idx === -1) {
-            // 首片：以 stream_id 为 id 建流式气泡（timestamp 取首片服务端接收时刻）
+            // 首片：以 stream_id 为 id 建流式气泡（timestamp 取首片服务端接收时刻，
+            // msgType 随流透传——bot 可按流声明正文为 TEXT/MARKDOWN）
             const bubble: ChatMessage = {
               id: chunk.messageId,
               senderId: chunk.senderId,
               recipientId: chunk.recipientId,
-              msgType: MsgType.TEXT,
-              content: chunk.delta,
+              msgType: chunk.msgType,
+              content: isReasoning ? '' : chunk.delta,
+              reasoning: isReasoning ? chunk.delta : undefined,
+              reasoningStart: isReasoning ? chunk.createdAt : undefined,
               status: 'delivered',
               timestamp: chunk.createdAt || Date.now(),
               streaming: true,
@@ -510,7 +530,19 @@ export const useChatStore = create<ChatState>()(
           // 已升级为正式消息后迟到的重发分片：忽略
           if (!cur.streaming) return state;
           const next = [...existing];
-          next[idx] = { ...cur, content: cur.content + chunk.delta };
+          if (isReasoning) {
+            next[idx] = {
+              ...cur,
+              reasoning: (cur.reasoning || '') + chunk.delta,
+              reasoningStart: cur.reasoningStart ?? chunk.createdAt,
+            };
+          } else {
+            // 首片正文到达即定格思考耗时（此后思考区收起，可展开回看）
+            const reasoningMs = cur.reasoning != null && cur.reasoningMs == null
+              ? Math.max(0, chunk.createdAt - (cur.reasoningStart ?? cur.timestamp))
+              : cur.reasoningMs;
+            next[idx] = { ...cur, content: cur.content + chunk.delta, reasoningMs };
+          }
           return { messages: { ...state.messages, [peerId]: next } };
         });
       },

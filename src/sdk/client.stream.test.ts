@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { IMClient } from './client';
 import { decode, encode } from './protocol';
 import { enc, im, plain } from './pbcodec';
-import { Cmd } from './types';
+import { Cmd, ContentKind, MsgType } from './types';
 import type { StreamChunk } from './types';
 
 /**
@@ -56,7 +56,13 @@ class FakeWebSocket {
 // snowflake 量级的 stream_id（> 2^53，必须以字符串保全精度）
 const STREAM_ID = '355239648642994176';
 
-function streamNotifyFrame(seqNo: number, delta: string, streamId = STREAM_ID): ArrayBuffer {
+function streamNotifyFrame(
+  seqNo: number,
+  delta: string,
+  streamId = STREAM_ID,
+  kind: number = ContentKind.ANSWER,
+  msgType: number = MsgType.TEXT,
+): ArrayBuffer {
   return encode(
     Cmd.CMD_STREAM_NOTIFY,
     'f',
@@ -66,6 +72,8 @@ function streamNotifyFrame(seqNo: number, delta: string, streamId = STREAM_ID): 
       recipientId: '1',
       seqNo,
       delta,
+      kind,
+      msgType,
       createdAt: 1700000000000,
     }),
     '',
@@ -166,6 +174,19 @@ describe('LLM 流式分片', () => {
     // 分片到达前后新增的帧里没有 ACK_REQ
     const acks = fake.frames().slice(baselineFrames).filter((f) => f.cmd === Cmd.ACK_REQ);
     expect(acks).toHaveLength(0);
+  });
+
+  it('kind/msg_type 归一化：思考分片与 MARKDOWN 类型如实透传，缺省回退正文/TEXT', async () => {
+    await connectClient();
+    fake.serverPush(streamNotifyFrame(0, '想', STREAM_ID, ContentKind.REASONING, MsgType.MARKDOWN));
+    fake.serverPush(streamNotifyFrame(1, '答'));
+
+    await vi.waitFor(() => expect(streamEvents).toHaveLength(2));
+    expect(streamEvents[0].kind).toBe(ContentKind.REASONING);
+    expect(streamEvents[0].msgType).toBe(MsgType.MARKDOWN);
+    // 旧 bot 不设 kind/msg_type（proto3 缺省 0）：回退正文 + TEXT
+    expect(streamEvents[1].kind).toBe(ContentKind.ANSWER);
+    expect(streamEvents[1].msgType).toBe(MsgType.TEXT);
   });
 
   it('重复/回退分片按 seqNo 去重，乱序跳片照常追加（最终以正式消息全文覆盖）', async () => {

@@ -122,6 +122,100 @@ body {
   }
 }
 
+/*
+ * Markdown 气泡排版（LLM bot 正文，MSG_TYPE_MARKDOWN）。
+ * 聊天场景求紧凑：块间距收窄，代码/表格可横向滚动防撑破气泡。
+ */
+.md-body > :first-child {
+  margin-top: 0;
+}
+.md-body > :last-child {
+  margin-bottom: 0;
+}
+.md-body p {
+  margin: 0.25em 0;
+}
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4,
+.md-body h5,
+.md-body h6 {
+  margin: 0.5em 0 0.25em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.md-body h1 {
+  font-size: 1.15em;
+}
+.md-body h2 {
+  font-size: 1.1em;
+}
+.md-body h3,
+.md-body h4 {
+  font-size: 1.05em;
+}
+.md-body ul,
+.md-body ol {
+  margin: 0.25em 0;
+  padding-left: 1.4em;
+}
+.md-body li {
+  margin: 0.125em 0;
+}
+.md-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  background-color: rgba(0, 0, 0, 0.06);
+  border-radius: 3px;
+  padding: 0.1em 0.3em;
+}
+.md-body pre {
+  margin: 0.35em 0;
+  padding: 0.5em 0.75em;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.06);
+  overflow-x: auto;
+}
+.md-body pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+.md-body blockquote {
+  margin: 0.35em 0;
+  padding-left: 0.6em;
+  border-left: 3px solid rgba(0, 0, 0, 0.15);
+  color: inherit;
+  opacity: 0.75;
+}
+.md-body table {
+  margin: 0.35em 0;
+  border-collapse: collapse;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.md-body th,
+.md-body td {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  padding: 0.2em 0.5em;
+  font-size: 0.9em;
+}
+.md-body a {
+  color: var(--color-primary, #235AAD);
+  text-decoration: underline;
+}
+.md-body hr {
+  margin: 0.5em 0;
+  border: none;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+.md-body img {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
 /* 会话选中态左上红色折角（参考 rb_main1） */
 .corner-red::before {
   content: '';

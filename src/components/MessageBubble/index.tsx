@@ -16,6 +16,8 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useFriendStore } from '@/stores/useFriendStore';
 import { useGroupStore } from '@/stores/useGroupStore';
 import { sameOriginMediaUrl } from '@/utils/mediaUrl';
+import { MarkdownBody } from './MarkdownBody';
+import { ThinkingBlock } from './ThinkingBlock';
 
 /** 视频消息：封面缩略图 + 播放浮层 + 时长角标，点击弹出全屏播放页 */
 function VideoMessage({ url, thumbUrl, localThumbUrl, durationMs }: { url?: string; thumbUrl?: string; localThumbUrl?: string; durationMs?: number }) {
@@ -396,6 +398,10 @@ function renderInner(msgType: number, content: string, url?: string, thumbUrl?: 
         </p>
       );
 
+    case MsgType.MARKDOWN:
+      // bot 正文走 markdown 管线（哨兵光标 + 流式补闭合在组件内处理）
+      return <MarkdownBody content={content} streaming={streaming} />;
+
     case MsgType.SYSTEM: {
       // 通话记录：气泡文案带类型图标；左右侧由 MessageList 按服务端 outgoing 标记决定
       return (
@@ -494,11 +500,23 @@ function Body({ message }: { message: ChatMessage }) {
   );
   // 流式中断（bot 断连/超时未收尾）：正文末尾标注，保留已出内容；
   // 正式消息经 pull 补到后会按同 id 原地升级覆盖掉本标注
-  if (message.streaming && message.streamInterrupted) {
+  const interrupted = message.streaming && message.streamInterrupted && (
+    <div className="mt-1 text-[11px] text-text-sub/80">已中断</div>
+  );
+  if (message.reasoning) {
+    return (
+      <>
+        <ThinkingBlock message={message} />
+        {body}
+        {interrupted}
+      </>
+    );
+  }
+  if (interrupted) {
     return (
       <>
         {body}
-        <div className="mt-1 text-[11px] text-text-sub/80">已中断</div>
+        {interrupted}
       </>
     );
   }
