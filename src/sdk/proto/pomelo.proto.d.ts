@@ -593,6 +593,15 @@ export namespace im {
             /** CMD_PROFILE_UPDATE_RESP value */
             CMD_PROFILE_UPDATE_RESP = 193,
 
+            /** CMD_STREAM_PUBLISH_REQ value */
+            CMD_STREAM_PUBLISH_REQ = 208,
+
+            /** CMD_STREAM_PUBLISH_RESP value */
+            CMD_STREAM_PUBLISH_RESP = 209,
+
+            /** CMD_STREAM_NOTIFY value */
+            CMD_STREAM_NOTIFY = 210,
+
             /** CMD_ERROR value */
             CMD_ERROR = 65535
         }
@@ -10611,6 +10620,439 @@ export namespace im {
 
             /** Shape of a FriendDeleteNotify. */
             type $Shape = im.relation.FriendDeleteNotify.$Properties;
+        }
+    }
+
+    /** Namespace stream. */
+    namespace stream {
+
+        /**
+         * Properties of a StreamChunk.
+         * @deprecated Use im.stream.StreamChunk.$Properties instead.
+         */
+        interface IStreamChunk extends im.stream.StreamChunk.$Properties {
+        }
+
+        /** Represents a StreamChunk. */
+        class StreamChunk {
+
+            /**
+             * Constructs a new StreamChunk.
+             * @param [properties] Properties to set
+             */
+            constructor(properties?: im.stream.StreamChunk.$Properties);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+
+            /** StreamChunk streamId. */
+            streamId: (number|Long);
+
+            /** StreamChunk senderId. */
+            senderId: (number|Long);
+
+            /** StreamChunk recipientId. */
+            recipientId: (number|Long);
+
+            /** StreamChunk seqNo. */
+            seqNo: number;
+
+            /** StreamChunk delta. */
+            delta: string;
+
+            /** StreamChunk fullText. */
+            fullText: string;
+
+            /** StreamChunk finish. */
+            finish: boolean;
+
+            /** StreamChunk finishReason. */
+            finishReason: string;
+
+            /** StreamChunk createdAt. */
+            createdAt: (number|Long);
+
+            /** StreamChunk ext. */
+            ext: { [k: string]: string };
+
+            /**
+             * Creates a new StreamChunk instance using the specified properties.
+             * @param [properties] Properties to set
+             * @returns StreamChunk instance
+             */
+            static create(properties: im.stream.StreamChunk.$Shape): im.stream.StreamChunk & im.stream.StreamChunk.$Shape;
+            static create(properties?: im.stream.StreamChunk.$Properties): im.stream.StreamChunk;
+
+            /**
+             * Encodes the specified StreamChunk message. Does not implicitly {@link im.stream.StreamChunk.verify|verify} messages.
+             * @param message StreamChunk message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encode(message: im.stream.StreamChunk.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Encodes the specified StreamChunk message, length delimited. Does not implicitly {@link im.stream.StreamChunk.verify|verify} messages.
+             * @param message StreamChunk message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encodeDelimited(message: im.stream.StreamChunk.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Decodes a StreamChunk message from the specified reader or buffer.
+             * @param reader Reader or buffer to decode from
+             * @param [length] Message length if known beforehand
+             * @returns {im.stream.StreamChunk & im.stream.StreamChunk.$Shape} StreamChunk
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): im.stream.StreamChunk & im.stream.StreamChunk.$Shape;
+
+            /**
+             * Decodes a StreamChunk message from the specified reader or buffer, length delimited.
+             * @param reader Reader or buffer to decode from
+             * @returns {im.stream.StreamChunk & im.stream.StreamChunk.$Shape} StreamChunk
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): im.stream.StreamChunk & im.stream.StreamChunk.$Shape;
+
+            /**
+             * Verifies a StreamChunk message.
+             * @param message Plain object to verify
+             * @returns `null` if valid, otherwise the reason why it is not
+             */
+            static verify(message: { [k: string]: any }): (string|null);
+
+            /**
+             * Creates a StreamChunk message from a plain object. Also converts values to their respective internal types.
+             * @param object Plain object
+             * @returns StreamChunk
+             */
+            static fromObject(object: { [k: string]: any }): im.stream.StreamChunk;
+
+            /**
+             * Creates a plain object from a StreamChunk message. Also converts values to other types if specified.
+             * @param message StreamChunk
+             * @param [options] Conversion options
+             * @returns Plain object
+             */
+            static toObject(message: im.stream.StreamChunk, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+            /**
+             * Converts this StreamChunk to JSON.
+             * @returns JSON object
+             */
+            toJSON(): { [k: string]: any };
+
+            /**
+             * Gets the type url for StreamChunk
+             * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns The type url
+             */
+            static getTypeUrl(prefix?: string): string;
+        }
+
+        namespace StreamChunk {
+
+            /** Properties of a StreamChunk. */
+            interface $Properties {
+
+                /** StreamChunk streamId */
+                streamId?: (number|Long|null);
+
+                /** StreamChunk senderId */
+                senderId?: (number|Long|null);
+
+                /** StreamChunk recipientId */
+                recipientId?: (number|Long|null);
+
+                /** StreamChunk seqNo */
+                seqNo?: (number|null);
+
+                /** StreamChunk delta */
+                delta?: (string|null);
+
+                /** StreamChunk fullText */
+                fullText?: (string|null);
+
+                /** StreamChunk finish */
+                finish?: (boolean|null);
+
+                /** StreamChunk finishReason */
+                finishReason?: (string|null);
+
+                /** StreamChunk createdAt */
+                createdAt?: (number|Long|null);
+
+                /** StreamChunk ext */
+                ext?: ({ [k: string]: string }|null);
+
+                /** Unknown fields preserved while decoding when enabled */
+                $unknowns?: Uint8Array[];
+            }
+
+            /** Shape of a StreamChunk. */
+            type $Shape = im.stream.StreamChunk.$Properties;
+        }
+
+        /**
+         * Properties of a StreamPublishReq.
+         * @deprecated Use im.stream.StreamPublishReq.$Properties instead.
+         */
+        interface IStreamPublishReq extends im.stream.StreamPublishReq.$Properties {
+        }
+
+        /** Represents a StreamPublishReq. */
+        class StreamPublishReq {
+
+            /**
+             * Constructs a new StreamPublishReq.
+             * @param [properties] Properties to set
+             */
+            constructor(properties?: im.stream.StreamPublishReq.$Properties);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+
+            /** StreamPublishReq chunk. */
+            chunk?: (im.stream.StreamChunk.$Properties|null);
+
+            /**
+             * Creates a new StreamPublishReq instance using the specified properties.
+             * @param [properties] Properties to set
+             * @returns StreamPublishReq instance
+             */
+            static create(properties: im.stream.StreamPublishReq.$Shape): im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape;
+            static create(properties?: im.stream.StreamPublishReq.$Properties): im.stream.StreamPublishReq;
+
+            /**
+             * Encodes the specified StreamPublishReq message. Does not implicitly {@link im.stream.StreamPublishReq.verify|verify} messages.
+             * @param message StreamPublishReq message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encode(message: im.stream.StreamPublishReq.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Encodes the specified StreamPublishReq message, length delimited. Does not implicitly {@link im.stream.StreamPublishReq.verify|verify} messages.
+             * @param message StreamPublishReq message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encodeDelimited(message: im.stream.StreamPublishReq.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Decodes a StreamPublishReq message from the specified reader or buffer.
+             * @param reader Reader or buffer to decode from
+             * @param [length] Message length if known beforehand
+             * @returns {im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape} StreamPublishReq
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape;
+
+            /**
+             * Decodes a StreamPublishReq message from the specified reader or buffer, length delimited.
+             * @param reader Reader or buffer to decode from
+             * @returns {im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape} StreamPublishReq
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape;
+
+            /**
+             * Verifies a StreamPublishReq message.
+             * @param message Plain object to verify
+             * @returns `null` if valid, otherwise the reason why it is not
+             */
+            static verify(message: { [k: string]: any }): (string|null);
+
+            /**
+             * Creates a StreamPublishReq message from a plain object. Also converts values to their respective internal types.
+             * @param object Plain object
+             * @returns StreamPublishReq
+             */
+            static fromObject(object: { [k: string]: any }): im.stream.StreamPublishReq;
+
+            /**
+             * Creates a plain object from a StreamPublishReq message. Also converts values to other types if specified.
+             * @param message StreamPublishReq
+             * @param [options] Conversion options
+             * @returns Plain object
+             */
+            static toObject(message: im.stream.StreamPublishReq, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+            /**
+             * Converts this StreamPublishReq to JSON.
+             * @returns JSON object
+             */
+            toJSON(): { [k: string]: any };
+
+            /**
+             * Gets the type url for StreamPublishReq
+             * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns The type url
+             */
+            static getTypeUrl(prefix?: string): string;
+        }
+
+        namespace StreamPublishReq {
+
+            /** Properties of a StreamPublishReq. */
+            interface $Properties {
+
+                /** StreamPublishReq chunk */
+                chunk?: (im.stream.StreamChunk.$Properties|null);
+
+                /** Unknown fields preserved while decoding when enabled */
+                $unknowns?: Uint8Array[];
+            }
+
+            /** Shape of a StreamPublishReq. */
+            type $Shape = im.stream.StreamPublishReq.$Properties;
+        }
+
+        /**
+         * Properties of a StreamPublishResp.
+         * @deprecated Use im.stream.StreamPublishResp.$Properties instead.
+         */
+        interface IStreamPublishResp extends im.stream.StreamPublishResp.$Properties {
+        }
+
+        /** Represents a StreamPublishResp. */
+        class StreamPublishResp {
+
+            /**
+             * Constructs a new StreamPublishResp.
+             * @param [properties] Properties to set
+             */
+            constructor(properties?: im.stream.StreamPublishResp.$Properties);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+
+            /** StreamPublishResp code. */
+            code: number;
+
+            /** StreamPublishResp message. */
+            message: string;
+
+            /** StreamPublishResp streamId. */
+            streamId: (number|Long);
+
+            /** StreamPublishResp seq. */
+            seq?: (number|Long|null);
+
+            /** StreamPublishResp serverTime. */
+            serverTime: (number|Long);
+
+            /**
+             * Creates a new StreamPublishResp instance using the specified properties.
+             * @param [properties] Properties to set
+             * @returns StreamPublishResp instance
+             */
+            static create(properties: im.stream.StreamPublishResp.$Shape): im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape;
+            static create(properties?: im.stream.StreamPublishResp.$Properties): im.stream.StreamPublishResp;
+
+            /**
+             * Encodes the specified StreamPublishResp message. Does not implicitly {@link im.stream.StreamPublishResp.verify|verify} messages.
+             * @param message StreamPublishResp message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encode(message: im.stream.StreamPublishResp.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Encodes the specified StreamPublishResp message, length delimited. Does not implicitly {@link im.stream.StreamPublishResp.verify|verify} messages.
+             * @param message StreamPublishResp message or plain object to encode
+             * @param [writer] Writer to encode to
+             * @returns Writer
+             */
+            static encodeDelimited(message: im.stream.StreamPublishResp.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+            /**
+             * Decodes a StreamPublishResp message from the specified reader or buffer.
+             * @param reader Reader or buffer to decode from
+             * @param [length] Message length if known beforehand
+             * @returns {im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape} StreamPublishResp
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape;
+
+            /**
+             * Decodes a StreamPublishResp message from the specified reader or buffer, length delimited.
+             * @param reader Reader or buffer to decode from
+             * @returns {im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape} StreamPublishResp
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape;
+
+            /**
+             * Verifies a StreamPublishResp message.
+             * @param message Plain object to verify
+             * @returns `null` if valid, otherwise the reason why it is not
+             */
+            static verify(message: { [k: string]: any }): (string|null);
+
+            /**
+             * Creates a StreamPublishResp message from a plain object. Also converts values to their respective internal types.
+             * @param object Plain object
+             * @returns StreamPublishResp
+             */
+            static fromObject(object: { [k: string]: any }): im.stream.StreamPublishResp;
+
+            /**
+             * Creates a plain object from a StreamPublishResp message. Also converts values to other types if specified.
+             * @param message StreamPublishResp
+             * @param [options] Conversion options
+             * @returns Plain object
+             */
+            static toObject(message: im.stream.StreamPublishResp, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+            /**
+             * Converts this StreamPublishResp to JSON.
+             * @returns JSON object
+             */
+            toJSON(): { [k: string]: any };
+
+            /**
+             * Gets the type url for StreamPublishResp
+             * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns The type url
+             */
+            static getTypeUrl(prefix?: string): string;
+        }
+
+        namespace StreamPublishResp {
+
+            /** Properties of a StreamPublishResp. */
+            interface $Properties {
+
+                /** StreamPublishResp code */
+                code?: (number|null);
+
+                /** StreamPublishResp message */
+                message?: (string|null);
+
+                /** StreamPublishResp streamId */
+                streamId?: (number|Long|null);
+
+                /** StreamPublishResp seq */
+                seq?: (number|Long|null);
+
+                /** StreamPublishResp serverTime */
+                serverTime?: (number|Long|null);
+
+                /** Unknown fields preserved while decoding when enabled */
+                $unknowns?: Uint8Array[];
+            }
+
+            /** Shape of a StreamPublishResp. */
+            type $Shape = im.stream.StreamPublishResp.$Properties;
         }
     }
 }

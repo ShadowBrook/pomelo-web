@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { IMClient } from '@/sdk/client';
-import { ConnectionState, IncomingMessage, StatusUpdate, MsgType } from '@/sdk/types';
+import { ConnectionState, IncomingMessage, StatusUpdate, MsgType, StreamChunk } from '@/sdk/types';
 import type { FriendNotify, FriendDeleteNotify, GroupMessage, GroupMemberChangeNotify } from '@/sdk/types';
 import { useChatStore, groupPullCursor, localInboxWatermark } from '@/stores/useChatStore';
 import { useConversationStore } from '@/stores/useConversationStore';
@@ -138,6 +138,12 @@ export function useIMClient() {
       useConversationStore.getState().onNewMessage(msg, userId);
     });
 
+    // LLM 流式分片：只进 chat store 建流式气泡（打字机），不碰会话预览/未读——
+    // 收尾正式消息走 'message' 事件时才计未读、更新预览并按同 id 升级气泡
+    client.on('stream', (chunk: StreamChunk) => {
+      useChatStore.getState().onStreamChunk(chunk);
+    });
+
     client.on('statusChange', (update: StatusUpdate) => {
       useChatStore.getState().onStatusChange(update);
     });
@@ -145,6 +151,11 @@ export function useIMClient() {
     client.on('connectionChange', (state: ConnectionState) => {
       useConnStore.getState().set(state);
       setConnectionState(state);
+      if (state === 'disconnected') {
+        // 断连即中断：仍在流式的气泡标注「已中断」（bot 后续收尾的正式消息
+        // 由重连后的离线同步拉回，按同 id 原地升级覆盖）
+        useChatStore.getState().markStreamingInterrupted();
+      }
       if (state === 'connected') {
         // 群列表：登录/重连后即拉取。之前只在"群聊"页签挂载时才拉，
         // 直接从会话列表进群聊时 groups 为空 → 群名/群主都显示成数字 ID

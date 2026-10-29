@@ -96,6 +96,32 @@ body {
   }
 }
 
+/*
+ * LLM 流式打字机光标：流式气泡正文末尾闪烁的细竖条，
+ * 正式消息升级（同 id 覆盖）后随 streaming 标记摘除一起消失。
+ */
+.stream-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background-color: currentColor;
+  animation: stream-cursor-blink 0.8s steps(1, end) infinite;
+}
+
+@keyframes stream-cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-cursor {
+    animation: none;
+  }
+}
+
 /* 会话选中态左上红色折角（参考 rb_main1） */
 .corner-red::before {
   content: '';

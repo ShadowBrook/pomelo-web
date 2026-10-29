@@ -28,6 +28,7 @@ import {
   CallInviteResp,
   CallJoinInfo,
   CallMediaType,
+  StreamChunk,
 } from './types';
 
 // MessageContent.content 是 protobuf bytes 字段，发送时必须传 utf8 编码的字节（不能直接传字符串，字符串会被当 base64）
@@ -89,6 +90,16 @@ export class IMClient {
   // Fix 7：已接收消息 ID 去重，避免重复计数
   private receivedMessageIds: Set<string> = new Set();
 
+  // LLM 流式（CMD_STREAM_NOTIFY）：活跃流的状态。key = stream_id（即收尾正式消息
+  // 的 messageId），value = 已应用的最后分片序号（重复/乱序分片按此去重）。
+  // 分片不进 _onMessageReceived：不动 lastSeq、不进 receivedBuffer、不发 ACK。
+  private streamSeqs: Map<string, number> = new Map();
+  // 最后一片之后的静默计时器：服务端 finish 只落库不推送，正式消息要靠
+  // PULL 补齐。静默即视为流已收尾，按退避间隔拉几次，把正式消息拉回来
+  // 升级流式气泡（_onMessageReceived 命中 stream id 时提前收摊）。
+  private streamQuietTimer: ReturnType<typeof setTimeout> | null = null;
+  private streamPullAttempts = 0;
+
   // 好友操作待处理 Map：messageId -> { resolve, reject, timeoutId, expectedCmd }
   // 好友操作无 ACK 机制，使用 messageId 关联请求和响应，5 秒超时
   private pendingFriendOps: Map<
@@ -138,6 +149,10 @@ export class IMClient {
   private readonly maxRetries = 3;
   private readonly baseTimeout = 5000;
   private readonly batchWindow = 200;
+  // 流式收尾 pull 的节奏：首拉在最后一片静默 1.2s 后，之后按 2 倍退避再拉 4 次
+  //（覆盖「bot 收尾慢于最后一片」到「bot 死了收不了尾」的区间；空拉幂等且廉价）
+  private readonly streamQuietMs = 1200;
+  private readonly streamMaxPulls = 5;
 
   constructor(options: IMClientOptions) {
     this.url = options.url;
@@ -243,6 +258,15 @@ export class IMClient {
       clearTimeout(this.ackTimer);
       this.ackTimer = null;
     }
+
+    // 清理流式收尾 pull 状态：断连后分片不会再來，正式消息由重连后的
+    // AUTH 离线同步兜底（活跃流表一并清空，重连后从干净状态开始）
+    if (this.streamQuietTimer) {
+      clearTimeout(this.streamQuietTimer);
+      this.streamQuietTimer = null;
+    }
+    this.streamSeqs.clear();
+    this.streamPullAttempts = 0;
 
     // 将 pending 中的消息标记为 failed
     for (const [id, msg] of this.pendingQueue) {
@@ -1081,6 +1105,16 @@ export class IMClient {
     if (this.receivedMessageIds.has(msg.id)) return;
     this.receivedMessageIds.add(msg.id);
 
+    // 流已收尾（正式消息 id = stream_id）：从活跃流表摘除并停掉收尾 pull，
+    // 气泡升级由 store 侧按同 id 完成
+    if (this.streamSeqs.delete(msg.id) && this.streamSeqs.size === 0) {
+      if (this.streamQuietTimer) {
+        clearTimeout(this.streamQuietTimer);
+        this.streamQuietTimer = null;
+      }
+      this.streamPullAttempts = 0;
+    }
+
     // 多端回推（senderId == 本机账号）：seq 属于对方信箱，推进本机收件水位会
     // 跳过自己未收的消息；对端 ACK 也只对收件人信箱有意义，二者均跳过
     const isOwnEcho = !!msg.senderId && msg.senderId === this.userId;
@@ -1092,6 +1126,44 @@ export class IMClient {
     // Fix 6：Set 去重聚合
     this.receivedBuffer.add(msg.id);
     this._scheduleBatchAck();
+  }
+
+  /**
+   * 流式分片入口：按 seq_no 去重/识别乱序（重复分片 ≤ 已应用序号直接丢弃；
+   * 丢片不阻塞——照常追加，最终内容以收尾落库的正式消息为准），然后 emit
+   * 'stream' 事件并重置静默计时器。
+   */
+  private _onStreamChunk(chunk: StreamChunk): void {
+    const applied = this.streamSeqs.get(chunk.messageId);
+    if (applied != null && chunk.seqNo <= applied) {
+      console.log(`[IMClient] 丢弃重复/乱序流分片: stream=${chunk.messageId} seqNo=${chunk.seqNo} applied=${applied}`);
+      return;
+    }
+    this.streamSeqs.set(chunk.messageId, chunk.seqNo);
+    this._emit('stream', chunk);
+    this._scheduleStreamQuietPull();
+  }
+
+  /** 最后一片静默 streamQuietMs 后开始按退避拉正式消息（收尾落库不推送，只能 PULL 补齐） */
+  private _scheduleStreamQuietPull(delayMs?: number): void {
+    if (this.streamQuietTimer) {
+      clearTimeout(this.streamQuietTimer);
+    }
+    this.streamPullAttempts = 0;
+    this.streamQuietTimer = setTimeout(() => this._onStreamQuiet(), delayMs ?? this.streamQuietMs);
+  }
+
+  private _onStreamQuiet(): void {
+    this.streamQuietTimer = null;
+    if (this.streamSeqs.size === 0) return;
+    if (!this.connected || !this.authed) return;
+    this._pullOfflineMessages();
+    this.streamPullAttempts += 1;
+    if (this.streamPullAttempts < this.streamMaxPulls) {
+      // 指数退避：1.2s → 2.4s → 4.8s → 9.6s，累计覆盖约 18s 的收尾窗口
+      const delay = this.streamQuietMs * Math.pow(2, this.streamPullAttempts);
+      this.streamQuietTimer = setTimeout(() => this._onStreamQuiet(), delay);
+    }
   }
 
   private _scheduleBatchAck(): void {
@@ -1361,6 +1433,23 @@ export class IMClient {
           clientMsgId: n?.clientMsgId,
         });
         this._onMessageReceived(msg);
+        break;
+      }
+
+      // LLM 流式分片：独立分支，不进 _onMessageReceived（分片是瞬态推送，
+      // 不是消息——去重/水位/ACK 语义全部不适用，见 llm-stream 设计文档）
+      case Cmd.CMD_STREAM_NOTIFY: {
+        const c = plain(im.stream.StreamChunk, body);
+        const streamId = c?.streamId != null ? String(c.streamId) : '';
+        if (!streamId || streamId === '0') break;
+        this._onStreamChunk({
+          messageId: streamId,
+          senderId: c?.senderId != null ? String(c.senderId) : '',
+          recipientId: c?.recipientId != null ? String(c.recipientId) : '',
+          seqNo: Number(c?.seqNo ?? 0),
+          delta: c?.delta || '',
+          createdAt: (c?.createdAt != null ? Number(c.createdAt) : 0) || Date.now(),
+        });
         break;
       }
 

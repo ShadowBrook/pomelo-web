@@ -386,10 +386,15 @@ function renderTextWithMentions(content: string): React.ReactNode {
 }
 
 /** 按类型渲染消息正文（引用解包后递归复用）；localThumbUrl 是发送方本地视频封面 */
-function renderInner(msgType: number, content: string, url?: string, thumbUrl?: string, localThumbUrl?: string): React.ReactNode {
+function renderInner(msgType: number, content: string, url?: string, thumbUrl?: string, localThumbUrl?: string, streaming?: boolean): React.ReactNode {
   switch (msgType) {
     case MsgType.TEXT:
-      return <p className="whitespace-pre-wrap">{renderTextWithMentions(content)}</p>;
+      return (
+        <p className="whitespace-pre-wrap">
+          {renderTextWithMentions(content)}
+          {streaming && <span className="stream-cursor" aria-hidden="true" />}
+        </p>
+      );
 
     case MsgType.SYSTEM: {
       // 通话记录：气泡文案带类型图标；左右侧由 MessageList 按服务端 outgoing 标记决定
@@ -479,7 +484,25 @@ function Body({ message }: { message: ChatMessage }) {
     );
   }
 
-  return renderInner(message.msgType, message.content, url, thumbUrl, message.localThumbUrl);
+  const body = renderInner(
+    message.msgType,
+    message.content,
+    url,
+    thumbUrl,
+    message.localThumbUrl,
+    message.streaming && !message.streamInterrupted,
+  );
+  // 流式中断（bot 断连/超时未收尾）：正文末尾标注，保留已出内容；
+  // 正式消息经 pull 补到后会按同 id 原地升级覆盖掉本标注
+  if (message.streaming && message.streamInterrupted) {
+    return (
+      <>
+        {body}
+        <div className="mt-1 text-[11px] text-text-sub/80">已中断</div>
+      </>
+    );
+  }
+  return body;
 }
 
 export const MessageBubble = React.memo(function MessageBubble({

@@ -98,7 +98,10 @@ export function MessageList({
     }
   }, [loadingHistory]);
 
-  // 新消息到达时自动滚动到底部；历史加载恢复期间不滚动，避免跳动
+  // 新消息到达时自动滚动到底部；历史加载恢复期间不滚动，避免跳动。
+  // LLM 流式期间气泡内容增长不改 messages.length，改跟最后一条的流式内容长度走
+  const lastMsg = messages[messages.length - 1];
+  const streamingLen = lastMsg?.streaming ? lastMsg.content.length : 0;
   useEffect(() => {
     if (pendingLoadRef.current) return;
     if (suppressAutoScrollRef.current) {
@@ -107,7 +110,7 @@ export function MessageList({
     }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length]);
+  }, [messages.length, streamingLen]);
 
   if (messages.length === 0) {
     return (
