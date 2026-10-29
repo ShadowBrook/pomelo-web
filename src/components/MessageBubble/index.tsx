@@ -17,6 +17,7 @@ import { useFriendStore } from '@/stores/useFriendStore';
 import { useGroupStore } from '@/stores/useGroupStore';
 import { sameOriginMediaUrl } from '@/utils/mediaUrl';
 import { MarkdownBody } from './MarkdownBody';
+import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ThinkingBlock } from './ThinkingBlock';
 
 /** 视频消息：封面缩略图 + 播放浮层 + 时长角标，点击弹出全屏播放页 */
@@ -611,7 +612,12 @@ export const MessageBubble = React.memo(function MessageBubble({
           <div className={`px-3 py-2 rounded-md text-sm break-words relative ${
             isSelf ? 'bg-bubble-self text-text-main bubble-self' : 'bg-bubble-other text-text-main border border-line shadow-sm bubble-other'
           }`}>
-            <Body message={message} />
+            <MessageErrorBoundary
+              fallback={message.content}
+              resetKey={`${message.id}:${message.streaming ? 's' : 'd'}`}
+            >
+              <Body message={message} />
+            </MessageErrorBoundary>
           </div>
         </div>
         {/* hover 操作：引用 / 转发 / 多选（多选模式与通话记录等系统消息下隐藏） */}
