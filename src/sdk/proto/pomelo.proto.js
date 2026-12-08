@@ -22769,6 +22769,7 @@ export const im = $root.im = (() => {
              * @typedef {Object} im.pull.PullReq.$Properties
              * @property {number|null} [limit] PullReq limit
              * @property {number|Long|null} [seq] PullReq seq
+             * @property {number|Long|null} [beforeId] PullReq beforeId
              * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
              */
 
@@ -22817,6 +22818,14 @@ export const im = $root.im = (() => {
             PullReq.prototype.seq = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
             /**
+             * PullReq beforeId.
+             * @member {number|Long} beforeId
+             * @memberof im.pull.PullReq
+             * @instance
+             */
+            PullReq.prototype.beforeId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
              * Creates a new PullReq instance using the specified properties.
              * @function create
              * @memberof im.pull.PullReq
@@ -22852,6 +22861,8 @@ export const im = $root.im = (() => {
                     writer.uint32(/* id 1, wireType 0 =*/8).int32(message.limit);
                 if (message.seq != null && $Object.hasOwnProperty.call(message, "seq") && (typeof message.seq === "object" ? message.seq.low || message.seq.high : message.seq !== 0))
                     writer.uint32(/* id 2, wireType 0 =*/16).int64(message.seq);
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId") && (typeof message.beforeId === "object" ? message.beforeId.low || message.beforeId.high : message.beforeId !== 0))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int64(message.beforeId);
                 if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                     for (let i = 0; i < message.$unknowns.length; ++i)
                         writer.raw(message.$unknowns[i]);
@@ -22927,6 +22938,15 @@ export const im = $root.im = (() => {
                                 delete message.seq;
                             continue;
                         }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.beforeId = value;
+                            else
+                                delete message.beforeId;
+                            continue;
+                        }
                     }
                     reader.skipType(wireType, _depth, tag);
                     if (!reader.discardUnknown) {
@@ -22981,6 +23001,9 @@ export const im = $root.im = (() => {
                 if (message.seq != null && $Object.hasOwnProperty.call(message, "seq"))
                     if (!$util.isInteger(message.seq) && !(message.seq && $util.isInteger(message.seq.low) && $util.isInteger(message.seq.high)))
                         return "seq: integer|Long expected";
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId"))
+                    if (!$util.isInteger(message.beforeId) && !(message.beforeId && $util.isInteger(message.beforeId.low) && $util.isInteger(message.beforeId.high)))
+                        return "beforeId: integer|Long expected";
                 return null;
             };
 
@@ -23015,6 +23038,16 @@ export const im = $root.im = (() => {
                             message.seq = object.seq;
                         else if (typeof object.seq === "object")
                             message.seq = new $util.LongBits(object.seq.low >>> 0, object.seq.high >>> 0).toNumber();
+                if (object.beforeId != null)
+                    if (typeof object.beforeId === "object" ? object.beforeId.low || object.beforeId.high : $Number(object.beforeId) !== 0)
+                        if ($util.Long)
+                            message.beforeId = $util.Long.fromValue(object.beforeId, false);
+                        else if (typeof object.beforeId === "string")
+                            message.beforeId = $parseInt(object.beforeId, 10);
+                        else if (typeof object.beforeId === "number")
+                            message.beforeId = object.beforeId;
+                        else if (typeof object.beforeId === "object")
+                            message.beforeId = new $util.LongBits(object.beforeId.low >>> 0, object.beforeId.high >>> 0).toNumber();
                 return message;
             };
 
@@ -23042,6 +23075,11 @@ export const im = $root.im = (() => {
                         object.seq = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
                     } else
                         object.seq = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.beforeId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.beforeId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
                 }
                 if (message.limit != null && $Object.hasOwnProperty.call(message, "limit"))
                     object.limit = message.limit;
@@ -23052,6 +23090,13 @@ export const im = $root.im = (() => {
                         object.seq = options.longs === $String ? $String(message.seq) : message.seq;
                     else
                         object.seq = options.longs === $String ? $util.Long.prototype.toString.call(message.seq) : options.longs === $Number ? new $util.LongBits(message.seq.low >>> 0, message.seq.high >>> 0).toNumber() : message.seq;
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.beforeId = typeof message.beforeId === "number" ? $BigInt(message.beforeId) : $util.Long.fromBits(message.beforeId.low >>> 0, message.beforeId.high >>> 0, false).toBigInt();
+                    else if (typeof message.beforeId === "number")
+                        object.beforeId = options.longs === $String ? $String(message.beforeId) : message.beforeId;
+                    else
+                        object.beforeId = options.longs === $String ? $util.Long.prototype.toString.call(message.beforeId) : options.longs === $Number ? new $util.LongBits(message.beforeId.low >>> 0, message.beforeId.high >>> 0).toNumber() : message.beforeId;
                 return object;
             };
 

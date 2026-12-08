@@ -8205,6 +8205,9 @@ export namespace im {
             /** PullReq seq. */
             seq: (number|Long);
 
+            /** PullReq beforeId. */
+            beforeId: (number|Long);
+
             /**
              * Creates a new PullReq instance using the specified properties.
              * @param [properties] Properties to set
@@ -8294,6 +8297,9 @@ export namespace im {
 
                 /** PullReq seq */
                 seq?: (number|Long|null);
+
+                /** PullReq beforeId */
+                beforeId?: (number|Long|null);
 
                 /** Unknown fields preserved while decoding when enabled */
                 $unknowns?: Uint8Array[];

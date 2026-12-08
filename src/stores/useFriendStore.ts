@@ -38,8 +38,8 @@ interface FriendState {
   error: string | null;
 
   // Actions
-  loadFriends: (userId: string) => Promise<void>;
-  loadPendingRequests: (userId: string) => Promise<void>;
+  loadFriends: (token: string) => Promise<void>;
+  loadPendingRequests: (token: string) => Promise<void>;
   searchUsers: (keyword: string) => Promise<void>;
   sendFriendRequest: (userId: string, friendId: string) => Promise<{ success: boolean; message: string }>;
   acceptFriendRequest: (userId: string, friendId: string) => Promise<{ success: boolean; message: string }>;
@@ -64,10 +64,10 @@ export const useFriendStore = create<FriendState>()((set) => ({
   error: null,
 
   // HTTP 接口仍保留：首次加载与离线补全
-  loadFriends: async (userId: string) => {
+  loadFriends: async (token: string) => {
     try {
       set({ loading: true, error: null });
-      const res = await api.getFriends(userId);
+      const res = await api.getFriends(token);
       // 头像 URL 同源改写（http presigned → /minio 代理，规避 Safari 混合内容拦截）
       set({
         friends: (res.friends || []).map((f: Friend): Friend => ({
@@ -82,10 +82,10 @@ export const useFriendStore = create<FriendState>()((set) => ({
     }
   },
 
-  loadPendingRequests: async (userId: string) => {
+  loadPendingRequests: async (token: string) => {
     try {
       set({ loading: true, error: null });
-      const res = await api.getPendingFriends(userId);
+      const res = await api.getPendingFriends(token);
       set({ pendingRequests: (res.pending || []).map((r: PendingRequest): PendingRequest => ({ ...r, avatar: sameOriginMediaUrl(r.avatar) })), loading: false });
     } catch (e: any) {
       set({ loading: false, error: e.message || '加载好友申请失败' });

@@ -173,6 +173,8 @@ describe('历史翻页：先本地、后服务端', () => {
     expect(fakeClient.pullHistory).toHaveBeenCalledTimes(1);
     // 游标 = 本地补完之后的当前最旧一条（100），而不是调用开始时的 500
     expect(fakeClient.pullHistory.mock.calls[0][1]).toBe(100);
+    // 本地 id 不是服务端数字 id（未同步的乐观气泡等）：不带 id 游标，退化为纯时间游标
+    expect(fakeClient.pullHistory.mock.calls[0][2]).toBe('');
     expect(useChatStore.getState().messages['peer-9'].map((m) => m.id)).toEqual([
       'srv-1', 'old-1', 'old-2', 'new-1',
     ]);
@@ -190,5 +192,25 @@ describe('历史翻页：先本地、后服务端', () => {
     fakeClient.pullHistory.mockClear();
     await useChatStore.getState().loadMoreHistory('peer-9', 'c2c');
     expect(fakeClient.pullHistory).not.toHaveBeenCalled();
+  });
+
+  it('服务端游标同时带上最旧一条的消息 id（同一毫秒的消息靠 id 决胜回退）', async () => {
+    useChatStore.setState({
+      messages: {
+        'peer-10': [
+          { id: '9007199254740993', senderId: 'peer-10', recipientId: 'me', msgType: 1, content: 'a', status: 'seen', timestamp: 300 },
+          { id: '9007199254740995', senderId: 'peer-10', recipientId: 'me', msgType: 1, content: 'b', status: 'seen', timestamp: 300 },
+          { id: 'new-1', senderId: 'peer-10', recipientId: 'me', msgType: 1, content: 'new', status: 'seen', timestamp: 500 },
+        ],
+      },
+      hasMoreHistory: {},
+      loadingHistory: {},
+    });
+    fakeClient.pullHistory.mockResolvedValue({ messages: [], hasMore: false, code: 0, message: '' });
+
+    await useChatStore.getState().loadMoreHistory('peer-10', 'c2c');
+
+    // 消息 id 超出 JS 安全整数范围，必须以字符串原样传递
+    expect(fakeClient.pullHistory.mock.calls[0].slice(1, 3)).toEqual([300, '9007199254740993']);
   });
 });

@@ -744,8 +744,12 @@ export const useChatStore = create<ChatState>()(
           return;
         }
 
-        // 用已拥有最早消息的 createdAt 作时间游标，拉取更早一页（历史接口按 created_at 倒序回退）
+        // 用已拥有最早一条的 createdAt 作时间游标，拉取更早一页（历史接口按 created_at 倒序回退）。
+        // 同时带上这条消息的 id：服务端按 (created_at, id) 回退，同一毫秒内 id 更小的消息才不会被跳过。
+        // 本地 id 可能是客户端生成的非数字串（乐观气泡等），这类不能当 id 游标，退化为纯时间游标
         const serverOldest = serverCursor();
+        const oldest = (get().messages[peerId] || [])[0];
+        const oldestId = oldest && /^\d+$/.test(oldest.id) ? oldest.id : '';
         if (serverOldest === 0) {
           set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: false } }));
           return;
@@ -753,7 +757,7 @@ export const useChatStore = create<ChatState>()(
 
         set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: true } }));
         try {
-          const res = await client.pullHistory(peerId, serverOldest);
+          const res = await client.pullHistory(peerId, serverOldest, oldestId);
           markServerExhausted(peerId, !res.hasMore);
           const historyMsgs: ChatMessage[] = (res.messages || []).map(m => ({
             id: String(m.id), senderId: m.senderId, recipientId: m.recipientId ?? '',

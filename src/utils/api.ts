@@ -127,9 +127,16 @@ export async function changePassword(token: string, oldPassword: string, newPass
   return { code: body.code ?? res.status, message: body.message || '' };
 }
 
-export async function getProfile(userId: string) {
+// 需登录的接口统一带凭证；凭证缺失/过期时服务端回 401，由 request 按登录过期处理并登出
+function authHeaders(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
+}
+
+// 查询用户信息（需登录；可查看他人资料）
+export async function getProfile(userId: string, token: string) {
   return request<{ userId: string; userName: string; nickname: string; avatar: string; status: number }>(
-    `/user/${userId}/profile`
+    `/user/${userId}/profile`,
+    { headers: authHeaders(token) },
   );
 }
 
@@ -138,16 +145,16 @@ export async function healthCheck() {
   return request('/health');
 }
 
-// 好友列表（仅已接受的）
-export async function getFriends(userId: string) {
+// 好友列表（仅已接受的）。身份取自凭证，服务端只返回登录用户自己的好友
+export async function getFriends(token: string) {
   return request<
     { userId: string; userName: string; nickname: string; avatar: string; online: boolean; friendedAt: number }[]
-  >(`/friends/${userId}`);
+  >('/friends', { headers: authHeaders(token) });
 }
 
-// 获取待处理的好友申请
-export async function getPendingFriends(userId: string) {
+// 获取发给登录用户的好友申请
+export async function getPendingFriends(token: string) {
   return request<
     { userId: string; userName: string; nickname: string; avatar: string; requestedAt: number }[]
-  >(`/friends/${userId}/pending`);
+  >('/friends/pending', { headers: authHeaders(token) });
 }

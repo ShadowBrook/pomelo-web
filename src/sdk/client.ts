@@ -517,8 +517,10 @@ export class IMClient {
    *
    * @param beforeTime 时间游标：传入已拥有最旧消息的 createdAt，拉取更早一页；
    *                   0 / 不传 = 拉取最新一页。
+   * @param beforeId   id 游标：已拥有最旧一条的消息 id（数字字符串，原样传递以免丢精度），
+   *                   与 beforeTime 同一毫秒的消息靠它继续回退；空串 / 不传 = 只用时间游标。
    */
-  pullHistory(peerId: string, beforeTime?: number, limit = 50): Promise<PullHistoryResp> {
+  pullHistory(peerId: string, beforeTime = 0, beforeId: string | number = '', limit = 50): Promise<PullHistoryResp> {
     return this._whenAuthed().then(
       () =>
         new Promise<PullHistoryResp>((resolve, reject) => {
@@ -527,7 +529,7 @@ export class IMClient {
             return;
           }
           // PullReq proto 无 peerId/userId 字段；peerId 只能放 varHeader（encode 会自动带上 userId）
-          const bodyBytes = enc(im.pull.PullReq, { seq: beforeTime || 0, limit });
+          const bodyBytes = enc(im.pull.PullReq, { seq: beforeTime || 0, beforeId: beforeId || 0, limit });
           const messageId = `history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           const timeoutId = setTimeout(() => {
             this.pendingHistoryPulls.delete(messageId);

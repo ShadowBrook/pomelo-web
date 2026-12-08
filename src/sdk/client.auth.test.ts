@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { IMClient } from './client';
 import { decode, encode } from './protocol';
-import { enc, im } from './pbcodec';
+import { enc, im, plain } from './pbcodec';
 import { Cmd } from './types';
 
 /**
@@ -130,7 +130,7 @@ describe('IMClient 认证门槛', () => {
   it('认证前调用的 pullHistory 挂起等待，认证后发出并收到响应', async () => {
     const fake = await connectClient();
 
-    const p = client.pullHistory('peer1', 0, 10);
+    const p = client.pullHistory('peer1', 0, '', 10);
     expect(fake.frames().map((f) => f.cmd)).toEqual([Cmd.AUTH_REQ]);
 
     fake.serverPush(authRespFrame(0));
@@ -151,12 +151,53 @@ describe('IMClient 认证门槛', () => {
     client.disconnect();
   });
 
+  it('pullHistory 的 id 游标按 int64 原值编码，不丢精度', async () => {
+    const fake = await connectClient();
+    fake.serverPush(authRespFrame(0));
+    await vi.waitFor(() => {
+      expect(fake.frames().map((f) => f.cmd)).toContain(Cmd.PULL_REQ);
+    });
+
+    const p = client.pullHistory('peer1', 1700000000123, '9007199254740993', 50);
+    let frameId = '';
+    await vi.waitFor(() => {
+      const frames = fake.frames().filter((f) => f.cmd === Cmd.PULL_REQ && f.varHeaders['peerId'] === 'peer1');
+      expect(frames.length).toBe(1);
+      frameId = frames[0].messageId;
+    });
+    const frame = fake.frames().find((f) => f.messageId === frameId)!;
+    const req = plain(im.pull.PullReq, frame.body);
+    expect(req.seq).toBe('1700000000123');
+    expect(req.beforeId).toBe('9007199254740993');
+
+    fake.serverPush(pullRespFrame(frameId));
+    expect((await p).code).toBe(0);
+  });
+
+  it('pullHistory 不带 id 游标时 beforeId 为 0（首页 / 旧数据）', async () => {
+    const fake = await connectClient();
+    fake.serverPush(authRespFrame(0));
+    await vi.waitFor(() => {
+      expect(fake.frames().map((f) => f.cmd)).toContain(Cmd.PULL_REQ);
+    });
+
+    const p = client.pullHistory('peer1', 1700000000123, '', 50);
+    await vi.waitFor(() => {
+      expect(fake.frames().filter((f) => f.cmd === Cmd.PULL_REQ && f.varHeaders['peerId'] === 'peer1').length).toBe(1);
+    });
+    const frame = fake.frames().find((f) => f.cmd === Cmd.PULL_REQ && f.varHeaders['peerId'] === 'peer1')!;
+    expect(plain(im.pull.PullReq, frame.body).beforeId).toBe('0');
+
+    fake.serverPush(pullRespFrame(frame.messageId));
+    await p;
+  });
+
   it('认证失败触发 authExpired，不发送业务命令并断开', async () => {
     const fake = await connectClient();
     const expired = vi.fn();
     client.on('authExpired', expired);
 
-    const p = client.pullHistory('peer1', 0, 10).catch((e) => e);
+    const p = client.pullHistory('peer1', 0, '', 10).catch((e) => e);
     fake.serverPush(authRespFrame(401));
 
     await vi.waitFor(() => expect(expired).toHaveBeenCalled());
