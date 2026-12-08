@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { IncomingMessage, StatusUpdate, MsgType, MessageStatus, MemberReadState } from '@/sdk/types';
+import { IncomingMessage, StatusUpdate, MsgType, MessageStatus, MemberReadState, StreamChunk, ContentKind } from '@/sdk/types';
 import { generateId } from '@/sdk/protocol';
 import { getIMClient } from '@/hooks/useIMClient';
 import { useGroupStore } from '@/stores/useGroupStore';
@@ -40,6 +40,16 @@ export interface ChatMessage {
   localUrl?: string;
   /** 发送方本地视频封面（object URL），不持久化：签名 thumbUrl 要等服务端读侧注入 */
   localThumbUrl?: string;
+  /** LLM 流式生成中（打字机气泡）：分片瞬态推送，不占 seq；收尾正式消息同 id 到达时原地升级 */
+  streaming?: boolean;
+  /** 流被中断（断连/bot 未收尾），保留已出内容；正式消息经 pull 补到时仍会按同 id 升级覆盖 */
+  streamInterrupted?: boolean;
+  /** 思考过程文本（kind=REASONING 分片累计）：瞬态，升级/刷新后随正式消息消失（不落库） */
+  reasoning?: string;
+  /** 首片思考的服务端时刻（Unix 毫秒，算思考耗时用） */
+  reasoningStart?: number;
+  /** 思考耗时毫秒（首片正文到达时定格；思考折叠区展示「已思考 N 秒」） */
+  reasoningMs?: number;
 }
 
 interface ChatState {
@@ -65,6 +75,10 @@ interface ChatState {
   ) => void;
   setGroupReadState: (groupId: string, members: MemberReadState[]) => void;
   onIncomingMessage: (msg: IncomingMessage) => void;
+  /** LLM 流式分片落地：首片建流式气泡，后续分片同 id 纯 append（不触发未读、不进会话预览） */
+  onStreamChunk: (chunk: StreamChunk) => void;
+  /** 断连/bot 未收尾时把所有仍处流式的气泡标注「已中断」（保留已出内容，等待 pull 升级） */
+  markStreamingInterrupted: () => void;
   onStatusChange: (update: StatusUpdate) => void;
   searchMessages: (keyword: string, peerId?: string) => ChatMessage[];
   clearMessages: (peerId: string) => void;
@@ -164,6 +178,53 @@ export function localInboxWatermark(myUserId: string): number {
 /** 本地数据已翻到底的会话：不再查本地库，直接走服务端 */
 const localExhausted = new Set<string>();
 
+// ================================================================
+// LLM 流式气泡看门狗
+// ================================================================
+
+/** 流式气泡超过这个毫秒数没有新分片也没等到正式消息，标注「已中断」 */
+const STREAM_WATCHDOG_MS = 30_000;
+
+/** key = `${peerId}:${messageId}` → 定时器（升级/清会话时要摘除） */
+const streamWatchdogs = new Map<string, ReturnType<typeof setTimeout>>();
+
+function clearStreamWatchdogs(peerId?: string): void {
+  for (const [key, timer] of streamWatchdogs) {
+    if (peerId == null || key.startsWith(`${peerId}:`)) {
+      clearTimeout(timer);
+      streamWatchdogs.delete(key);
+    }
+  }
+}
+
+/** 看门狗到点：该气泡仍是流式（未升级、未被收尾）才标注中断 */
+function markStreamingIfUntouched(peerId: string, messageId: string): void {
+  useChatStore.setState((state) => {
+    const list = state.messages[peerId];
+    if (!list) return state;
+    const idx = list.findIndex((m) => m.id === messageId);
+    if (idx === -1 || !list[idx].streaming || list[idx].streamInterrupted) return state;
+    const next = [...list];
+    next[idx] = { ...list[idx], streamInterrupted: true };
+    return { messages: { ...state.messages, [peerId]: next } };
+  });
+}
+
+/** 流式气泡升级为正式消息（全文覆盖 + 摘流式标记 + 补 seq + 清瞬态思考），未命中返回 null */
+function upgradeStreamingBubble(cur: ChatMessage, fresh: ChatMessage): ChatMessage | null {
+  if (!cur.streaming) return null;
+  return {
+    ...cur,
+    content: fresh.content || cur.content,
+    seq: fresh.seq ?? cur.seq,
+    streaming: undefined,
+    streamInterrupted: undefined,
+    reasoning: undefined,
+    reasoningStart: undefined,
+    reasoningMs: undefined,
+  };
+}
+
 /**
  * 服务端已确认「该会话没有更早历史」的会话（跨刷新保留）。
  * 只在用户真的滚到最早那条之后才会用到，避免每次打开都为「还有更早的吗」再问一次。
@@ -198,7 +259,16 @@ export const useChatStore = create<ChatState>()(
         set((state) => {
           const peerId = msg.senderId === '__self__' ? msg.recipientId : msg.senderId;
           const existing = state.messages[peerId] || [];
-          if (existing.some(m => m.id === msg.id)) return state;
+          const idx = existing.findIndex(m => m.id === msg.id);
+          if (idx !== -1) {
+            // 同 id 命中：现存是流式气泡则原地升级（正式消息全文 + seq），
+            // 已是正式气泡则维持现状丢弃（既有去重行为）
+            const upgraded = upgradeStreamingBubble(existing[idx], msg);
+            if (!upgraded) return state;
+            const next = [...existing];
+            next[idx] = upgraded;
+            return { messages: { ...state.messages, [peerId]: next } };
+          }
           return {
             messages: {
               ...state.messages,
@@ -396,6 +466,18 @@ export const useChatStore = create<ChatState>()(
               clientMsgId: cur.clientMsgId ?? msg.clientMsgId,
               seq: msg.seq || cur.seq,
               status: cur.status === 'sending' ? 'sent' : cur.status,
+              // 流式气泡升级：同 id（= stream_id）的正式消息经 pull 回来，
+              // 全文覆盖累计分片并摘掉流式标记（思考内容为瞬态，一并清除）
+              ...(cur.streaming
+                ? {
+                    content: msg.content || cur.content,
+                    streaming: undefined,
+                    streamInterrupted: undefined,
+                    reasoning: undefined,
+                    reasoningStart: undefined,
+                    reasoningMs: undefined,
+                  }
+                : {}),
             };
             const next = [...existing];
             next[idx] = merged;
@@ -403,6 +485,80 @@ export const useChatStore = create<ChatState>()(
           }
           if (existing.some(m => m.id === msg.id)) return state;
           return { messages: { ...state.messages, [peerId]: [...existing, chatMsg].sort((a, b) => a.timestamp - b.timestamp) } };
+        });
+      },
+
+      onStreamChunk: (chunk: StreamChunk) => {
+        const peerId = chunk.senderId;
+        const watchdogKey = `${peerId}:${chunk.messageId}`;
+        // 流式看门狗：30s 没有新分片也没等到正式消息（bot 死了收不了尾）就标注中断。
+        // 正常收尾时正式消息会先升级气泡（streaming 已摘），看门狗到点后自查不到流式标记即空跑
+        const prev = streamWatchdogs.get(watchdogKey);
+        if (prev) clearTimeout(prev);
+        streamWatchdogs.set(watchdogKey, setTimeout(() => {
+          streamWatchdogs.delete(watchdogKey);
+          markStreamingIfUntouched(peerId, chunk.messageId);
+        }, STREAM_WATCHDOG_MS));
+
+        const isReasoning = chunk.kind === ContentKind.REASONING;
+        set((state) => {
+          const existing = state.messages[peerId] || [];
+          const idx = existing.findIndex((m) => m.id === chunk.messageId);
+          if (idx === -1) {
+            // 首片：以 stream_id 为 id 建流式气泡（timestamp 取首片服务端接收时刻，
+            // msgType 随流透传——bot 可按流声明正文为 TEXT/MARKDOWN）
+            const bubble: ChatMessage = {
+              id: chunk.messageId,
+              senderId: chunk.senderId,
+              recipientId: chunk.recipientId,
+              msgType: chunk.msgType,
+              content: isReasoning ? '' : chunk.delta,
+              reasoning: isReasoning ? chunk.delta : undefined,
+              reasoningStart: isReasoning ? chunk.createdAt : undefined,
+              status: 'delivered',
+              timestamp: chunk.createdAt || Date.now(),
+              streaming: true,
+            };
+            return {
+              messages: {
+                ...state.messages,
+                [peerId]: [...existing, bubble].sort((a, b) => a.timestamp - b.timestamp),
+              },
+            };
+          }
+          const cur = existing[idx];
+          // 已升级为正式消息后迟到的重发分片：忽略
+          if (!cur.streaming) return state;
+          const next = [...existing];
+          if (isReasoning) {
+            next[idx] = {
+              ...cur,
+              reasoning: (cur.reasoning || '') + chunk.delta,
+              reasoningStart: cur.reasoningStart ?? chunk.createdAt,
+            };
+          } else {
+            // 首片正文到达即定格思考耗时（此后思考区收起，可展开回看）
+            const reasoningMs = cur.reasoning != null && cur.reasoningMs == null
+              ? Math.max(0, chunk.createdAt - (cur.reasoningStart ?? cur.timestamp))
+              : cur.reasoningMs;
+            next[idx] = { ...cur, content: cur.content + chunk.delta, reasoningMs };
+          }
+          return { messages: { ...state.messages, [peerId]: next } };
+        });
+      },
+
+      markStreamingInterrupted: () => {
+        set((state) => {
+          let changed = false;
+          const messages: Record<string, ChatMessage[]> = {};
+          for (const [peerId, list] of Object.entries(state.messages)) {
+            const marked = list.map((m) =>
+              m.streaming && !m.streamInterrupted ? { ...m, streamInterrupted: true } : m,
+            );
+            if (marked !== list) changed = true;
+            messages[peerId] = marked;
+          }
+          return changed ? { messages } : state;
         });
       },
 
@@ -465,6 +621,7 @@ export const useChatStore = create<ChatState>()(
           if (m.localUrl) URL.revokeObjectURL(m.localUrl);
           if (m.localThumbUrl) URL.revokeObjectURL(m.localThumbUrl);
         });
+        clearStreamWatchdogs(peerId);
         localExhausted.delete(peerId);
         set((s) => { const m = { ...s.messages }; delete m[peerId]; return { messages: m }; });
       },
@@ -477,6 +634,7 @@ export const useChatStore = create<ChatState>()(
             if (m.localThumbUrl) URL.revokeObjectURL(m.localThumbUrl);
           });
         }
+        clearStreamWatchdogs();
         localExhausted.clear();
         set({ messages: {}, hasMoreHistory: {}, loadingHistory: {} });
         // 登出即清本地库：换账号登录/共用电脑时不能把上一账号的聊天记录留在磁盘上
@@ -586,8 +744,12 @@ export const useChatStore = create<ChatState>()(
           return;
         }
 
-        // 用已拥有最早消息的 createdAt 作时间游标，拉取更早一页（历史接口按 created_at 倒序回退）
+        // 用已拥有最早一条的 createdAt 作时间游标，拉取更早一页（历史接口按 created_at 倒序回退）。
+        // 同时带上这条消息的 id：服务端按 (created_at, id) 回退，同一毫秒内 id 更小的消息才不会被跳过。
+        // 本地 id 可能是客户端生成的非数字串（乐观气泡等），这类不能当 id 游标，退化为纯时间游标
         const serverOldest = serverCursor();
+        const oldest = (get().messages[peerId] || [])[0];
+        const oldestId = oldest && /^\d+$/.test(oldest.id) ? oldest.id : '';
         if (serverOldest === 0) {
           set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: false } }));
           return;
@@ -595,7 +757,7 @@ export const useChatStore = create<ChatState>()(
 
         set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: true } }));
         try {
-          const res = await client.pullHistory(peerId, serverOldest);
+          const res = await client.pullHistory(peerId, serverOldest, oldestId);
           markServerExhausted(peerId, !res.hasMore);
           const historyMsgs: ChatMessage[] = (res.messages || []).map(m => ({
             id: String(m.id), senderId: m.senderId, recipientId: m.recipientId ?? '',
@@ -606,11 +768,18 @@ export const useChatStore = create<ChatState>()(
 
           set((s) => {
             const existing = s.messages[peerId] || [];
-            const existingIds = new Set(existing.map(m => m.id));
+            const existingIds = new Set(existing.map((m) => m.id));
             const newMsgs = historyMsgs.filter(m => !existingIds.has(m.id));
             // 本地副本缺签名 url 时用拉取结果补齐（服务端读侧已签名）
             const signedById = new Map(historyMsgs.map(m => [m.id, m.content]));
+            const historyById = new Map(historyMsgs.map(m => [m.id, m]));
             const refreshed = existing.map(m => {
+              // 流式气泡：同 id 正式消息已在历史页里时原地升级（离线期间收尾、
+              // 上翻历史先拿到全文的场景）
+              if (m.streaming) {
+                const fresh = historyById.get(m.id);
+                return fresh ? upgradeStreamingBubble(m, fresh) ?? m : m;
+              }
               if (!contentNeedsSignedUrl(m.msgType, m.content)) return m;
               const content = signedById.get(m.id);
               return content ? { ...m, content } : m;
@@ -715,10 +884,12 @@ export const useChatStore = create<ChatState>()(
         }
 
         // 有缓存：若存在缺 url 的媒体消息（发送方自己发的，localUrl 未持久化），
-        // 后台拉最新一页刷新 presigned url；其余情况直接返回。
+        // 后台拉最新一页刷新 presigned url；存在流式气泡时也拉一页（正式消息
+        // 可能已落库，拿回来升级）；其余情况直接返回。
         // 新消息已由实时推送(C2C_NOTIFY) + 重连离线同步(pullPending) 投递到 store。
         const needUrlRefresh = cached.some((m) => contentNeedsSignedUrl(m.msgType, m.content));
-        if (!needUrlRefresh) return;
+        const hasStreaming = cached.some((m) => m.streaming);
+        if (!needUrlRefresh && !hasStreaming) return;
         try {
           const res = await client.pullHistory(peerId, 0);
           const fresh = (res.messages || []).map((m) => ({
@@ -733,8 +904,9 @@ export const useChatStore = create<ChatState>()(
             for (const fm of fresh) {
               const idx = merged.findIndex((m) => m.id === fm.id);
               if (idx >= 0) {
-                // 仅刷新 content（含签名 url），保留本地发送状态
-                merged[idx] = { ...merged[idx], content: fm.content };
+                // 流式气泡命中同 id 正式消息：原地升级；其余仅刷新 content（含签名
+                // url），保留本地发送状态
+                merged[idx] = upgradeStreamingBubble(merged[idx], fm) ?? { ...merged[idx], content: fm.content };
               } else {
                 merged.push(fm);
               }

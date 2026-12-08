@@ -1090,6 +1090,9 @@ export const im = $root.im = (() => {
          * @property {number} CMD_CALL_TOKEN_RESP=184 CMD_CALL_TOKEN_RESP value
          * @property {number} CMD_PROFILE_UPDATE_REQ=192 CMD_PROFILE_UPDATE_REQ value
          * @property {number} CMD_PROFILE_UPDATE_RESP=193 CMD_PROFILE_UPDATE_RESP value
+         * @property {number} CMD_STREAM_PUBLISH_REQ=208 CMD_STREAM_PUBLISH_REQ value
+         * @property {number} CMD_STREAM_PUBLISH_RESP=209 CMD_STREAM_PUBLISH_RESP value
+         * @property {number} CMD_STREAM_NOTIFY=210 CMD_STREAM_NOTIFY value
          * @property {number} CMD_ERROR=65535 CMD_ERROR value
          */
         common.Cmd = (function() {
@@ -1166,6 +1169,9 @@ export const im = $root.im = (() => {
             values[valuesById[184] = "CMD_CALL_TOKEN_RESP"] = 184;
             values[valuesById[192] = "CMD_PROFILE_UPDATE_REQ"] = 192;
             values[valuesById[193] = "CMD_PROFILE_UPDATE_RESP"] = 193;
+            values[valuesById[208] = "CMD_STREAM_PUBLISH_REQ"] = 208;
+            values[valuesById[209] = "CMD_STREAM_PUBLISH_RESP"] = 209;
+            values[valuesById[210] = "CMD_STREAM_NOTIFY"] = 210;
             values[valuesById[65535] = "CMD_ERROR"] = 65535;
             return values;
         })();
@@ -1183,6 +1189,7 @@ export const im = $root.im = (() => {
          * @property {number} MSG_TYPE_EMOJI=6 MSG_TYPE_EMOJI value
          * @property {number} MSG_TYPE_FORWARD=8 MSG_TYPE_FORWARD value
          * @property {number} MSG_TYPE_REPLY=9 MSG_TYPE_REPLY value
+         * @property {number} MSG_TYPE_MARKDOWN=10 MSG_TYPE_MARKDOWN value
          * @property {number} MSG_TYPE_SYSTEM=99 MSG_TYPE_SYSTEM value
          */
         common.MsgType = (function() {
@@ -1196,6 +1203,7 @@ export const im = $root.im = (() => {
             values[valuesById[6] = "MSG_TYPE_EMOJI"] = 6;
             values[valuesById[8] = "MSG_TYPE_FORWARD"] = 8;
             values[valuesById[9] = "MSG_TYPE_REPLY"] = 9;
+            values[valuesById[10] = "MSG_TYPE_MARKDOWN"] = 10;
             values[valuesById[99] = "MSG_TYPE_SYSTEM"] = 99;
             return values;
         })();
@@ -1571,6 +1579,10 @@ export const im = $root.im = (() => {
                     case "MSG_TYPE_REPLY":
                     case 9:
                         message.msgType = 9;
+                        break;
+                    case "MSG_TYPE_MARKDOWN":
+                    case 10:
+                        message.msgType = 10;
                         break;
                     case "MSG_TYPE_SYSTEM":
                     case 99:
@@ -22443,6 +22455,18 @@ export const im = $root.im = (() => {
                     case 193:
                         message.cmd = 193;
                         break;
+                    case "CMD_STREAM_PUBLISH_REQ":
+                    case 208:
+                        message.cmd = 208;
+                        break;
+                    case "CMD_STREAM_PUBLISH_RESP":
+                    case 209:
+                        message.cmd = 209;
+                        break;
+                    case "CMD_STREAM_NOTIFY":
+                    case 210:
+                        message.cmd = 210;
+                        break;
                     case "CMD_ERROR":
                     case 65535:
                         message.cmd = 65535;
@@ -22745,6 +22769,7 @@ export const im = $root.im = (() => {
              * @typedef {Object} im.pull.PullReq.$Properties
              * @property {number|null} [limit] PullReq limit
              * @property {number|Long|null} [seq] PullReq seq
+             * @property {number|Long|null} [beforeId] PullReq beforeId
              * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
              */
 
@@ -22793,6 +22818,14 @@ export const im = $root.im = (() => {
             PullReq.prototype.seq = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
             /**
+             * PullReq beforeId.
+             * @member {number|Long} beforeId
+             * @memberof im.pull.PullReq
+             * @instance
+             */
+            PullReq.prototype.beforeId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
              * Creates a new PullReq instance using the specified properties.
              * @function create
              * @memberof im.pull.PullReq
@@ -22828,6 +22861,8 @@ export const im = $root.im = (() => {
                     writer.uint32(/* id 1, wireType 0 =*/8).int32(message.limit);
                 if (message.seq != null && $Object.hasOwnProperty.call(message, "seq") && (typeof message.seq === "object" ? message.seq.low || message.seq.high : message.seq !== 0))
                     writer.uint32(/* id 2, wireType 0 =*/16).int64(message.seq);
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId") && (typeof message.beforeId === "object" ? message.beforeId.low || message.beforeId.high : message.beforeId !== 0))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int64(message.beforeId);
                 if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                     for (let i = 0; i < message.$unknowns.length; ++i)
                         writer.raw(message.$unknowns[i]);
@@ -22903,6 +22938,15 @@ export const im = $root.im = (() => {
                                 delete message.seq;
                             continue;
                         }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.beforeId = value;
+                            else
+                                delete message.beforeId;
+                            continue;
+                        }
                     }
                     reader.skipType(wireType, _depth, tag);
                     if (!reader.discardUnknown) {
@@ -22957,6 +23001,9 @@ export const im = $root.im = (() => {
                 if (message.seq != null && $Object.hasOwnProperty.call(message, "seq"))
                     if (!$util.isInteger(message.seq) && !(message.seq && $util.isInteger(message.seq.low) && $util.isInteger(message.seq.high)))
                         return "seq: integer|Long expected";
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId"))
+                    if (!$util.isInteger(message.beforeId) && !(message.beforeId && $util.isInteger(message.beforeId.low) && $util.isInteger(message.beforeId.high)))
+                        return "beforeId: integer|Long expected";
                 return null;
             };
 
@@ -22991,6 +23038,16 @@ export const im = $root.im = (() => {
                             message.seq = object.seq;
                         else if (typeof object.seq === "object")
                             message.seq = new $util.LongBits(object.seq.low >>> 0, object.seq.high >>> 0).toNumber();
+                if (object.beforeId != null)
+                    if (typeof object.beforeId === "object" ? object.beforeId.low || object.beforeId.high : $Number(object.beforeId) !== 0)
+                        if ($util.Long)
+                            message.beforeId = $util.Long.fromValue(object.beforeId, false);
+                        else if (typeof object.beforeId === "string")
+                            message.beforeId = $parseInt(object.beforeId, 10);
+                        else if (typeof object.beforeId === "number")
+                            message.beforeId = object.beforeId;
+                        else if (typeof object.beforeId === "object")
+                            message.beforeId = new $util.LongBits(object.beforeId.low >>> 0, object.beforeId.high >>> 0).toNumber();
                 return message;
             };
 
@@ -23018,6 +23075,11 @@ export const im = $root.im = (() => {
                         object.seq = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
                     } else
                         object.seq = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.beforeId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.beforeId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
                 }
                 if (message.limit != null && $Object.hasOwnProperty.call(message, "limit"))
                     object.limit = message.limit;
@@ -23028,6 +23090,13 @@ export const im = $root.im = (() => {
                         object.seq = options.longs === $String ? $String(message.seq) : message.seq;
                     else
                         object.seq = options.longs === $String ? $util.Long.prototype.toString.call(message.seq) : options.longs === $Number ? new $util.LongBits(message.seq.low >>> 0, message.seq.high >>> 0).toNumber() : message.seq;
+                if (message.beforeId != null && $Object.hasOwnProperty.call(message, "beforeId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.beforeId = typeof message.beforeId === "number" ? $BigInt(message.beforeId) : $util.Long.fromBits(message.beforeId.low >>> 0, message.beforeId.high >>> 0, false).toBigInt();
+                    else if (typeof message.beforeId === "number")
+                        object.beforeId = options.longs === $String ? $String(message.beforeId) : message.beforeId;
+                    else
+                        object.beforeId = options.longs === $String ? $util.Long.prototype.toString.call(message.beforeId) : options.longs === $Number ? new $util.LongBits(message.beforeId.low >>> 0, message.beforeId.high >>> 0).toNumber() : message.beforeId;
                 return object;
             };
 
@@ -29318,6 +29387,1471 @@ export const im = $root.im = (() => {
         })();
 
         return relation;
+    })();
+
+    im.stream = (function() {
+
+        /**
+         * Namespace stream.
+         * @memberof im
+         * @namespace
+         */
+        const stream = {};
+
+        /**
+         * ContentKind enum.
+         * @name im.stream.ContentKind
+         * @enum {number}
+         * @property {number} CONTENT_KIND_ANSWER=0 CONTENT_KIND_ANSWER value
+         * @property {number} CONTENT_KIND_REASONING=1 CONTENT_KIND_REASONING value
+         */
+        stream.ContentKind = (function() {
+            const valuesById = $Object.create(null), values = $Object.create(valuesById);
+            values[valuesById[0] = "CONTENT_KIND_ANSWER"] = 0;
+            values[valuesById[1] = "CONTENT_KIND_REASONING"] = 1;
+            return values;
+        })();
+
+        stream.StreamChunk = (function() {
+
+            /**
+             * Properties of a StreamChunk.
+             * @typedef {Object} im.stream.StreamChunk.$Properties
+             * @property {number|Long|null} [streamId] StreamChunk streamId
+             * @property {number|Long|null} [senderId] StreamChunk senderId
+             * @property {number|Long|null} [recipientId] StreamChunk recipientId
+             * @property {number|null} [seqNo] StreamChunk seqNo
+             * @property {string|null} [delta] StreamChunk delta
+             * @property {string|null} [fullText] StreamChunk fullText
+             * @property {boolean|null} [finish] StreamChunk finish
+             * @property {string|null} [finishReason] StreamChunk finishReason
+             * @property {number|Long|null} [createdAt] StreamChunk createdAt
+             * @property {Object.<string,string>|null} [ext] StreamChunk ext
+             * @property {im.stream.ContentKind|null} [kind] StreamChunk kind
+             * @property {number|null} [msgType] StreamChunk msgType
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a StreamChunk.
+             * @memberof im.stream
+             * @interface IStreamChunk
+             * @augments im.stream.StreamChunk.$Properties
+             * @deprecated Use im.stream.StreamChunk.$Properties instead.
+             */
+
+            /**
+             * Shape of a StreamChunk.
+             * @typedef {im.stream.StreamChunk.$Properties} im.stream.StreamChunk.$Shape
+             */
+
+            /**
+             * Constructs a new StreamChunk.
+             * @memberof im.stream
+             * @classdesc Represents a StreamChunk.
+             * @constructor
+             * @param {im.stream.StreamChunk.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const StreamChunk = function (properties) {
+                this.ext = {};
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * StreamChunk streamId.
+             * @member {number|Long} streamId
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.streamId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * StreamChunk senderId.
+             * @member {number|Long} senderId
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.senderId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * StreamChunk recipientId.
+             * @member {number|Long} recipientId
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.recipientId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * StreamChunk seqNo.
+             * @member {number} seqNo
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.seqNo = 0;
+
+            /**
+             * StreamChunk delta.
+             * @member {string} delta
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.delta = "";
+
+            /**
+             * StreamChunk fullText.
+             * @member {string} fullText
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.fullText = "";
+
+            /**
+             * StreamChunk finish.
+             * @member {boolean} finish
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.finish = false;
+
+            /**
+             * StreamChunk finishReason.
+             * @member {string} finishReason
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.finishReason = "";
+
+            /**
+             * StreamChunk createdAt.
+             * @member {number|Long} createdAt
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.createdAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * StreamChunk ext.
+             * @member {Object.<string,string>} ext
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.ext = $util.emptyObject;
+
+            /**
+             * StreamChunk kind.
+             * @member {im.stream.ContentKind} kind
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.kind = 0;
+
+            /**
+             * StreamChunk msgType.
+             * @member {number} msgType
+             * @memberof im.stream.StreamChunk
+             * @instance
+             */
+            StreamChunk.prototype.msgType = 0;
+
+            /**
+             * Creates a new StreamChunk instance using the specified properties.
+             * @function create
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {im.stream.StreamChunk.$Properties=} [properties] Properties to set
+             * @returns {im.stream.StreamChunk} StreamChunk instance
+             * @type {{
+             *   (properties: im.stream.StreamChunk.$Shape): im.stream.StreamChunk & im.stream.StreamChunk.$Shape;
+             *   (properties?: im.stream.StreamChunk.$Properties): im.stream.StreamChunk;
+             * }}
+             */
+            StreamChunk.create = function(properties) {
+                return new StreamChunk(properties);
+            };
+
+            /**
+             * Encodes the specified StreamChunk message. Does not implicitly {@link im.stream.StreamChunk.verify|verify} messages.
+             * @function encode
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {im.stream.StreamChunk.$Properties} message StreamChunk message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamChunk.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId") && (typeof message.streamId === "object" ? message.streamId.low || message.streamId.high : message.streamId !== 0))
+                    writer.uint32(/* id 1, wireType 0 =*/8).int64(message.streamId);
+                if (message.senderId != null && $Object.hasOwnProperty.call(message, "senderId") && (typeof message.senderId === "object" ? message.senderId.low || message.senderId.high : message.senderId !== 0))
+                    writer.uint32(/* id 2, wireType 0 =*/16).int64(message.senderId);
+                if (message.recipientId != null && $Object.hasOwnProperty.call(message, "recipientId") && (typeof message.recipientId === "object" ? message.recipientId.low || message.recipientId.high : message.recipientId !== 0))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int64(message.recipientId);
+                if (message.seqNo != null && $Object.hasOwnProperty.call(message, "seqNo") && message.seqNo !== 0)
+                    writer.uint32(/* id 4, wireType 0 =*/32).int32(message.seqNo);
+                if (message.delta != null && $Object.hasOwnProperty.call(message, "delta") && message.delta !== "")
+                    writer.uint32(/* id 5, wireType 2 =*/42).string(message.delta);
+                if (message.fullText != null && $Object.hasOwnProperty.call(message, "fullText") && message.fullText !== "")
+                    writer.uint32(/* id 6, wireType 2 =*/50).string(message.fullText);
+                if (message.finish != null && $Object.hasOwnProperty.call(message, "finish") && message.finish !== false)
+                    writer.uint32(/* id 7, wireType 0 =*/56).bool(message.finish);
+                if (message.finishReason != null && $Object.hasOwnProperty.call(message, "finishReason") && message.finishReason !== "")
+                    writer.uint32(/* id 8, wireType 2 =*/66).string(message.finishReason);
+                if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt") && (typeof message.createdAt === "object" ? message.createdAt.low || message.createdAt.high : message.createdAt !== 0))
+                    writer.uint32(/* id 9, wireType 0 =*/72).int64(message.createdAt);
+                if (message.ext != null && $Object.hasOwnProperty.call(message, "ext"))
+                    for (let keys = $Object.keys(message.ext), i = 0; i < keys.length; ++i)
+                        writer.uint32(/* id 10, wireType 2 =*/82).fork().uint32(/* id 1, wireType 2 =*/10).string(keys[i]).uint32(/* id 2, wireType 2 =*/18).string(message.ext[keys[i]]).ldelim();
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind") && message.kind !== 0)
+                    writer.uint32(/* id 11, wireType 0 =*/88).int32(message.kind);
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType") && message.msgType !== 0)
+                    writer.uint32(/* id 12, wireType 0 =*/96).int32(message.msgType);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified StreamChunk message, length delimited. Does not implicitly {@link im.stream.StreamChunk.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {im.stream.StreamChunk.$Properties} message StreamChunk message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamChunk.encodeDelimited = function(message, writer) {
+                return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+            };
+
+            /**
+             * Decodes a StreamChunk message from the specified reader or buffer.
+             * @function decode
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {im.stream.StreamChunk & im.stream.StreamChunk.$Shape} StreamChunk
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamChunk.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, key, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.im.stream.StreamChunk();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.streamId = value;
+                            else
+                                delete message.streamId;
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.senderId = value;
+                            else
+                                delete message.senderId;
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.recipientId = value;
+                            else
+                                delete message.recipientId;
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.seqNo = value;
+                            else
+                                delete message.seqNo;
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 2)
+                                break;
+                            if ((value = reader.stringVerify()).length)
+                                message.delta = value;
+                            else
+                                delete message.delta;
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 2)
+                                break;
+                            if ((value = reader.stringVerify()).length)
+                                message.fullText = value;
+                            else
+                                delete message.fullText;
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.bool())
+                                message.finish = value;
+                            else
+                                delete message.finish;
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            if ((value = reader.stringVerify()).length)
+                                message.finishReason = value;
+                            else
+                                delete message.finishReason;
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.createdAt = value;
+                            else
+                                delete message.createdAt;
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType !== 2)
+                                break;
+                            if (message.ext === $util.emptyObject)
+                                message.ext = {};
+                            let end2 = reader.uint32() + reader.pos;
+                            if (end2 > reader.len)
+                                throw $RangeError("index out of range");
+                            reader.len = end2;
+                            key = "";
+                            value = "";
+                            while (reader.pos < end2) {
+                                let tag2 = reader.tag();
+                                wireType = tag2 & 7;
+                                switch (tag2 >>>= 3) {
+                                case 1:
+                                    if (wireType !== 2)
+                                        break;
+                                    key = reader.stringVerify();
+                                    continue;
+                                case 2:
+                                    if (wireType !== 2)
+                                        break;
+                                    value = reader.stringVerify();
+                                    continue;
+                                }
+                                reader.skipType(wireType, _depth, tag2);
+                            }
+                            if (reader.pos !== end2)
+                                throw $RangeError("index out of range");
+                            reader.len = end;
+                            if (key === "__proto__")
+                                $util.makeProp(message.ext, key);
+                            message.ext[key] = value;
+                            continue;
+                        }
+                    case 11: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.kind = value;
+                            else
+                                delete message.kind;
+                            continue;
+                        }
+                    case 12: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.msgType = value;
+                            else
+                                delete message.msgType;
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * Decodes a StreamChunk message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {im.stream.StreamChunk & im.stream.StreamChunk.$Shape} StreamChunk
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamChunk.decodeDelimited = function(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a StreamChunk message.
+             * @function verify
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            StreamChunk.verify = function (message, _depth) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    return "max depth exceeded";
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId"))
+                    if (!$util.isInteger(message.streamId) && !(message.streamId && $util.isInteger(message.streamId.low) && $util.isInteger(message.streamId.high)))
+                        return "streamId: integer|Long expected";
+                if (message.senderId != null && $Object.hasOwnProperty.call(message, "senderId"))
+                    if (!$util.isInteger(message.senderId) && !(message.senderId && $util.isInteger(message.senderId.low) && $util.isInteger(message.senderId.high)))
+                        return "senderId: integer|Long expected";
+                if (message.recipientId != null && $Object.hasOwnProperty.call(message, "recipientId"))
+                    if (!$util.isInteger(message.recipientId) && !(message.recipientId && $util.isInteger(message.recipientId.low) && $util.isInteger(message.recipientId.high)))
+                        return "recipientId: integer|Long expected";
+                if (message.seqNo != null && $Object.hasOwnProperty.call(message, "seqNo"))
+                    if (!$util.isInteger(message.seqNo))
+                        return "seqNo: integer expected";
+                if (message.delta != null && $Object.hasOwnProperty.call(message, "delta"))
+                    if (!$util.isString(message.delta))
+                        return "delta: string expected";
+                if (message.fullText != null && $Object.hasOwnProperty.call(message, "fullText"))
+                    if (!$util.isString(message.fullText))
+                        return "fullText: string expected";
+                if (message.finish != null && $Object.hasOwnProperty.call(message, "finish"))
+                    if (typeof message.finish !== "boolean")
+                        return "finish: boolean expected";
+                if (message.finishReason != null && $Object.hasOwnProperty.call(message, "finishReason"))
+                    if (!$util.isString(message.finishReason))
+                        return "finishReason: string expected";
+                if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt"))
+                    if (!$util.isInteger(message.createdAt) && !(message.createdAt && $util.isInteger(message.createdAt.low) && $util.isInteger(message.createdAt.high)))
+                        return "createdAt: integer|Long expected";
+                if (message.ext != null && $Object.hasOwnProperty.call(message, "ext")) {
+                    if (!$util.isObject(message.ext))
+                        return "ext: object expected";
+                    let key = $Object.keys(message.ext);
+                    for (let i = 0; i < key.length; ++i)
+                        if (!$util.isString(message.ext[key[i]]))
+                            return "ext: string{k:string} expected";
+                }
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                    if (typeof message.kind !== "number" || (message.kind | 0) !== message.kind)
+                        return "kind: enum value expected";
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType"))
+                    if (!$util.isInteger(message.msgType))
+                        return "msgType: integer expected";
+                return null;
+            };
+
+            /**
+             * Creates a StreamChunk message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {im.stream.StreamChunk} StreamChunk
+             */
+            StreamChunk.fromObject = function (object, _depth) {
+                if (object instanceof $root.im.stream.StreamChunk)
+                    return object;
+                if (!$util.isObject(object))
+                    throw $TypeError(".im.stream.StreamChunk: object expected");
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let message = new $root.im.stream.StreamChunk();
+                if (object.streamId != null)
+                    if (typeof object.streamId === "object" ? object.streamId.low || object.streamId.high : $Number(object.streamId) !== 0)
+                        if ($util.Long)
+                            message.streamId = $util.Long.fromValue(object.streamId, false);
+                        else if (typeof object.streamId === "string")
+                            message.streamId = $parseInt(object.streamId, 10);
+                        else if (typeof object.streamId === "number")
+                            message.streamId = object.streamId;
+                        else if (typeof object.streamId === "object")
+                            message.streamId = new $util.LongBits(object.streamId.low >>> 0, object.streamId.high >>> 0).toNumber();
+                if (object.senderId != null)
+                    if (typeof object.senderId === "object" ? object.senderId.low || object.senderId.high : $Number(object.senderId) !== 0)
+                        if ($util.Long)
+                            message.senderId = $util.Long.fromValue(object.senderId, false);
+                        else if (typeof object.senderId === "string")
+                            message.senderId = $parseInt(object.senderId, 10);
+                        else if (typeof object.senderId === "number")
+                            message.senderId = object.senderId;
+                        else if (typeof object.senderId === "object")
+                            message.senderId = new $util.LongBits(object.senderId.low >>> 0, object.senderId.high >>> 0).toNumber();
+                if (object.recipientId != null)
+                    if (typeof object.recipientId === "object" ? object.recipientId.low || object.recipientId.high : $Number(object.recipientId) !== 0)
+                        if ($util.Long)
+                            message.recipientId = $util.Long.fromValue(object.recipientId, false);
+                        else if (typeof object.recipientId === "string")
+                            message.recipientId = $parseInt(object.recipientId, 10);
+                        else if (typeof object.recipientId === "number")
+                            message.recipientId = object.recipientId;
+                        else if (typeof object.recipientId === "object")
+                            message.recipientId = new $util.LongBits(object.recipientId.low >>> 0, object.recipientId.high >>> 0).toNumber();
+                if (object.seqNo != null)
+                    if ($Number(object.seqNo) !== 0)
+                        message.seqNo = object.seqNo | 0;
+                if (object.delta != null)
+                    if (typeof object.delta !== "string" || object.delta.length)
+                        message.delta = $String(object.delta);
+                if (object.fullText != null)
+                    if (typeof object.fullText !== "string" || object.fullText.length)
+                        message.fullText = $String(object.fullText);
+                if (object.finish != null)
+                    if (object.finish)
+                        message.finish = $Boolean(object.finish);
+                if (object.finishReason != null)
+                    if (typeof object.finishReason !== "string" || object.finishReason.length)
+                        message.finishReason = $String(object.finishReason);
+                if (object.createdAt != null)
+                    if (typeof object.createdAt === "object" ? object.createdAt.low || object.createdAt.high : $Number(object.createdAt) !== 0)
+                        if ($util.Long)
+                            message.createdAt = $util.Long.fromValue(object.createdAt, false);
+                        else if (typeof object.createdAt === "string")
+                            message.createdAt = $parseInt(object.createdAt, 10);
+                        else if (typeof object.createdAt === "number")
+                            message.createdAt = object.createdAt;
+                        else if (typeof object.createdAt === "object")
+                            message.createdAt = new $util.LongBits(object.createdAt.low >>> 0, object.createdAt.high >>> 0).toNumber();
+                if (object.ext) {
+                    if (!$util.isObject(object.ext))
+                        throw $TypeError(".im.stream.StreamChunk.ext: object expected");
+                    message.ext = {};
+                    for (let keys = $Object.keys(object.ext), i = 0; i < keys.length; ++i) {
+                        if (keys[i] === "__proto__")
+                            $util.makeProp(message.ext, keys[i]);
+                        message.ext[keys[i]] = $String(object.ext[keys[i]]);
+                    }
+                }
+                if (object.kind !== 0 && (typeof object.kind !== "string" || $root.im.stream.ContentKind[object.kind] !== 0))
+                    switch (object.kind) {
+                    case "CONTENT_KIND_ANSWER":
+                    case 0:
+                        message.kind = 0;
+                        break;
+                    case "CONTENT_KIND_REASONING":
+                    case 1:
+                        message.kind = 1;
+                        break;
+                    default:
+                        if (typeof object.kind === "number" && (object.kind | 0) === object.kind)
+                            message.kind = object.kind;
+                    }
+                if (object.msgType != null)
+                    if ($Number(object.msgType) !== 0)
+                        message.msgType = object.msgType | 0;
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a StreamChunk message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {im.stream.StreamChunk} message StreamChunk
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            StreamChunk.toObject = function (message, options, _depth) {
+                if (!options)
+                    options = {};
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let object = {};
+                if (options.objects || options.defaults)
+                    object.ext = {};
+                if (options.defaults) {
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.streamId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.streamId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.senderId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.senderId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.recipientId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.recipientId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    object.seqNo = 0;
+                    object.delta = "";
+                    object.fullText = "";
+                    object.finish = false;
+                    object.finishReason = "";
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.createdAt = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.createdAt = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    object.kind = options.enums === $String ? "CONTENT_KIND_ANSWER" : 0;
+                    object.msgType = 0;
+                }
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.streamId = typeof message.streamId === "number" ? $BigInt(message.streamId) : $util.Long.fromBits(message.streamId.low >>> 0, message.streamId.high >>> 0, false).toBigInt();
+                    else if (typeof message.streamId === "number")
+                        object.streamId = options.longs === $String ? $String(message.streamId) : message.streamId;
+                    else
+                        object.streamId = options.longs === $String ? $util.Long.prototype.toString.call(message.streamId) : options.longs === $Number ? new $util.LongBits(message.streamId.low >>> 0, message.streamId.high >>> 0).toNumber() : message.streamId;
+                if (message.senderId != null && $Object.hasOwnProperty.call(message, "senderId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.senderId = typeof message.senderId === "number" ? $BigInt(message.senderId) : $util.Long.fromBits(message.senderId.low >>> 0, message.senderId.high >>> 0, false).toBigInt();
+                    else if (typeof message.senderId === "number")
+                        object.senderId = options.longs === $String ? $String(message.senderId) : message.senderId;
+                    else
+                        object.senderId = options.longs === $String ? $util.Long.prototype.toString.call(message.senderId) : options.longs === $Number ? new $util.LongBits(message.senderId.low >>> 0, message.senderId.high >>> 0).toNumber() : message.senderId;
+                if (message.recipientId != null && $Object.hasOwnProperty.call(message, "recipientId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.recipientId = typeof message.recipientId === "number" ? $BigInt(message.recipientId) : $util.Long.fromBits(message.recipientId.low >>> 0, message.recipientId.high >>> 0, false).toBigInt();
+                    else if (typeof message.recipientId === "number")
+                        object.recipientId = options.longs === $String ? $String(message.recipientId) : message.recipientId;
+                    else
+                        object.recipientId = options.longs === $String ? $util.Long.prototype.toString.call(message.recipientId) : options.longs === $Number ? new $util.LongBits(message.recipientId.low >>> 0, message.recipientId.high >>> 0).toNumber() : message.recipientId;
+                if (message.seqNo != null && $Object.hasOwnProperty.call(message, "seqNo"))
+                    object.seqNo = message.seqNo;
+                if (message.delta != null && $Object.hasOwnProperty.call(message, "delta"))
+                    object.delta = message.delta;
+                if (message.fullText != null && $Object.hasOwnProperty.call(message, "fullText"))
+                    object.fullText = message.fullText;
+                if (message.finish != null && $Object.hasOwnProperty.call(message, "finish"))
+                    object.finish = message.finish;
+                if (message.finishReason != null && $Object.hasOwnProperty.call(message, "finishReason"))
+                    object.finishReason = message.finishReason;
+                if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.createdAt = typeof message.createdAt === "number" ? $BigInt(message.createdAt) : $util.Long.fromBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0, false).toBigInt();
+                    else if (typeof message.createdAt === "number")
+                        object.createdAt = options.longs === $String ? $String(message.createdAt) : message.createdAt;
+                    else
+                        object.createdAt = options.longs === $String ? $util.Long.prototype.toString.call(message.createdAt) : options.longs === $Number ? new $util.LongBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0).toNumber() : message.createdAt;
+                let keys2;
+                if (message.ext && (keys2 = $Object.keys(message.ext)).length) {
+                    object.ext = {};
+                    for (let j = 0; j < keys2.length; ++j) {
+                        if (keys2[j] === "__proto__")
+                            $util.makeProp(object.ext, keys2[j]);
+                        object.ext[keys2[j]] = message.ext[keys2[j]];
+                    }
+                }
+                if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                    object.kind = options.enums === $String ? $root.im.stream.ContentKind[message.kind] === $undefined ? message.kind : $root.im.stream.ContentKind[message.kind] : message.kind;
+                if (message.msgType != null && $Object.hasOwnProperty.call(message, "msgType"))
+                    object.msgType = message.msgType;
+                return object;
+            };
+
+            /**
+             * Converts this StreamChunk to JSON.
+             * @function toJSON
+             * @memberof im.stream.StreamChunk
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            StreamChunk.prototype.toJSON = function() {
+                return StreamChunk.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the type url for StreamChunk
+             * @function getTypeUrl
+             * @memberof im.stream.StreamChunk
+             * @static
+             * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns {string} The type url
+             */
+            StreamChunk.getTypeUrl = function(prefix) {
+                if (prefix === $undefined)
+                    prefix = "type.googleapis.com";
+                return prefix + "/im.stream.StreamChunk";
+            };
+
+            return StreamChunk;
+        })();
+
+        stream.StreamPublishReq = (function() {
+
+            /**
+             * Properties of a StreamPublishReq.
+             * @typedef {Object} im.stream.StreamPublishReq.$Properties
+             * @property {im.stream.StreamChunk.$Properties|null} [chunk] StreamPublishReq chunk
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a StreamPublishReq.
+             * @memberof im.stream
+             * @interface IStreamPublishReq
+             * @augments im.stream.StreamPublishReq.$Properties
+             * @deprecated Use im.stream.StreamPublishReq.$Properties instead.
+             */
+
+            /**
+             * Shape of a StreamPublishReq.
+             * @typedef {im.stream.StreamPublishReq.$Properties} im.stream.StreamPublishReq.$Shape
+             */
+
+            /**
+             * Constructs a new StreamPublishReq.
+             * @memberof im.stream
+             * @classdesc Represents a StreamPublishReq.
+             * @constructor
+             * @param {im.stream.StreamPublishReq.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const StreamPublishReq = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * StreamPublishReq chunk.
+             * @member {im.stream.StreamChunk.$Properties|null|undefined} chunk
+             * @memberof im.stream.StreamPublishReq
+             * @instance
+             */
+            StreamPublishReq.prototype.chunk = null;
+
+            /**
+             * Creates a new StreamPublishReq instance using the specified properties.
+             * @function create
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {im.stream.StreamPublishReq.$Properties=} [properties] Properties to set
+             * @returns {im.stream.StreamPublishReq} StreamPublishReq instance
+             * @type {{
+             *   (properties: im.stream.StreamPublishReq.$Shape): im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape;
+             *   (properties?: im.stream.StreamPublishReq.$Properties): im.stream.StreamPublishReq;
+             * }}
+             */
+            StreamPublishReq.create = function(properties) {
+                return new StreamPublishReq(properties);
+            };
+
+            /**
+             * Encodes the specified StreamPublishReq message. Does not implicitly {@link im.stream.StreamPublishReq.verify|verify} messages.
+             * @function encode
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {im.stream.StreamPublishReq.$Properties} message StreamPublishReq message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamPublishReq.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.chunk != null && $Object.hasOwnProperty.call(message, "chunk"))
+                    $root.im.stream.StreamChunk.encode(message.chunk, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified StreamPublishReq message, length delimited. Does not implicitly {@link im.stream.StreamPublishReq.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {im.stream.StreamPublishReq.$Properties} message StreamPublishReq message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamPublishReq.encodeDelimited = function(message, writer) {
+                return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+            };
+
+            /**
+             * Decodes a StreamPublishReq message from the specified reader or buffer.
+             * @function decode
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape} StreamPublishReq
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamPublishReq.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.im.stream.StreamPublishReq();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.chunk = $root.im.stream.StreamChunk.decode(reader, reader.uint32(), $undefined, _depth + 1, message.chunk);
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * Decodes a StreamPublishReq message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {im.stream.StreamPublishReq & im.stream.StreamPublishReq.$Shape} StreamPublishReq
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamPublishReq.decodeDelimited = function(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a StreamPublishReq message.
+             * @function verify
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            StreamPublishReq.verify = function (message, _depth) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    return "max depth exceeded";
+                if (message.chunk != null && $Object.hasOwnProperty.call(message, "chunk")) {
+                    let error = $root.im.stream.StreamChunk.verify(message.chunk, _depth + 1);
+                    if (error)
+                        return "chunk." + error;
+                }
+                return null;
+            };
+
+            /**
+             * Creates a StreamPublishReq message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {im.stream.StreamPublishReq} StreamPublishReq
+             */
+            StreamPublishReq.fromObject = function (object, _depth) {
+                if (object instanceof $root.im.stream.StreamPublishReq)
+                    return object;
+                if (!$util.isObject(object))
+                    throw $TypeError(".im.stream.StreamPublishReq: object expected");
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let message = new $root.im.stream.StreamPublishReq();
+                if (object.chunk != null) {
+                    if (!$util.isObject(object.chunk))
+                        throw $TypeError(".im.stream.StreamPublishReq.chunk: object expected");
+                    message.chunk = $root.im.stream.StreamChunk.fromObject(object.chunk, _depth + 1);
+                }
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a StreamPublishReq message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {im.stream.StreamPublishReq} message StreamPublishReq
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            StreamPublishReq.toObject = function (message, options, _depth) {
+                if (!options)
+                    options = {};
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let object = {};
+                if (options.defaults)
+                    object.chunk = null;
+                if (message.chunk != null && $Object.hasOwnProperty.call(message, "chunk"))
+                    object.chunk = $root.im.stream.StreamChunk.toObject(message.chunk, options, _depth + 1);
+                return object;
+            };
+
+            /**
+             * Converts this StreamPublishReq to JSON.
+             * @function toJSON
+             * @memberof im.stream.StreamPublishReq
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            StreamPublishReq.prototype.toJSON = function() {
+                return StreamPublishReq.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the type url for StreamPublishReq
+             * @function getTypeUrl
+             * @memberof im.stream.StreamPublishReq
+             * @static
+             * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns {string} The type url
+             */
+            StreamPublishReq.getTypeUrl = function(prefix) {
+                if (prefix === $undefined)
+                    prefix = "type.googleapis.com";
+                return prefix + "/im.stream.StreamPublishReq";
+            };
+
+            return StreamPublishReq;
+        })();
+
+        stream.StreamPublishResp = (function() {
+
+            /**
+             * Properties of a StreamPublishResp.
+             * @typedef {Object} im.stream.StreamPublishResp.$Properties
+             * @property {number|null} [code] StreamPublishResp code
+             * @property {string|null} [message] StreamPublishResp message
+             * @property {number|Long|null} [streamId] StreamPublishResp streamId
+             * @property {number|Long|null} [seq] StreamPublishResp seq
+             * @property {number|Long|null} [serverTime] StreamPublishResp serverTime
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a StreamPublishResp.
+             * @memberof im.stream
+             * @interface IStreamPublishResp
+             * @augments im.stream.StreamPublishResp.$Properties
+             * @deprecated Use im.stream.StreamPublishResp.$Properties instead.
+             */
+
+            /**
+             * Shape of a StreamPublishResp.
+             * @typedef {im.stream.StreamPublishResp.$Properties} im.stream.StreamPublishResp.$Shape
+             */
+
+            /**
+             * Constructs a new StreamPublishResp.
+             * @memberof im.stream
+             * @classdesc Represents a StreamPublishResp.
+             * @constructor
+             * @param {im.stream.StreamPublishResp.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const StreamPublishResp = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * StreamPublishResp code.
+             * @member {number} code
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             */
+            StreamPublishResp.prototype.code = 0;
+
+            /**
+             * StreamPublishResp message.
+             * @member {string} message
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             */
+            StreamPublishResp.prototype.message = "";
+
+            /**
+             * StreamPublishResp streamId.
+             * @member {number|Long} streamId
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             */
+            StreamPublishResp.prototype.streamId = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * StreamPublishResp seq.
+             * @member {number|Long|null|undefined} seq
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             */
+            StreamPublishResp.prototype.seq = null;
+
+            /**
+             * StreamPublishResp serverTime.
+             * @member {number|Long} serverTime
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             */
+            StreamPublishResp.prototype.serverTime = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            // OneOf field names bound to virtual getters and setters
+            let $oneOfFields;
+
+            // Virtual OneOf for proto3 optional field
+            $Object.defineProperty(StreamPublishResp.prototype, "_seq", {
+                get: $util.oneOfGetter($oneOfFields = ["seq"]),
+                set: $util.oneOfSetter($oneOfFields)
+            });
+
+            /**
+             * Creates a new StreamPublishResp instance using the specified properties.
+             * @function create
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {im.stream.StreamPublishResp.$Properties=} [properties] Properties to set
+             * @returns {im.stream.StreamPublishResp} StreamPublishResp instance
+             * @type {{
+             *   (properties: im.stream.StreamPublishResp.$Shape): im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape;
+             *   (properties?: im.stream.StreamPublishResp.$Properties): im.stream.StreamPublishResp;
+             * }}
+             */
+            StreamPublishResp.create = function(properties) {
+                return new StreamPublishResp(properties);
+            };
+
+            /**
+             * Encodes the specified StreamPublishResp message. Does not implicitly {@link im.stream.StreamPublishResp.verify|verify} messages.
+             * @function encode
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {im.stream.StreamPublishResp.$Properties} message StreamPublishResp message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamPublishResp.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.code != null && $Object.hasOwnProperty.call(message, "code") && message.code !== 0)
+                    writer.uint32(/* id 1, wireType 0 =*/8).int32(message.code);
+                if (message.message != null && $Object.hasOwnProperty.call(message, "message") && message.message !== "")
+                    writer.uint32(/* id 2, wireType 2 =*/18).string(message.message);
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId") && (typeof message.streamId === "object" ? message.streamId.low || message.streamId.high : message.streamId !== 0))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int64(message.streamId);
+                if (message.seq != null && $Object.hasOwnProperty.call(message, "seq"))
+                    writer.uint32(/* id 4, wireType 0 =*/32).int64(message.seq);
+                if (message.serverTime != null && $Object.hasOwnProperty.call(message, "serverTime") && (typeof message.serverTime === "object" ? message.serverTime.low || message.serverTime.high : message.serverTime !== 0))
+                    writer.uint32(/* id 5, wireType 0 =*/40).int64(message.serverTime);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Encodes the specified StreamPublishResp message, length delimited. Does not implicitly {@link im.stream.StreamPublishResp.verify|verify} messages.
+             * @function encodeDelimited
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {im.stream.StreamPublishResp.$Properties} message StreamPublishResp message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            StreamPublishResp.encodeDelimited = function(message, writer) {
+                return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+            };
+
+            /**
+             * Decodes a StreamPublishResp message from the specified reader or buffer.
+             * @function decode
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape} StreamPublishResp
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamPublishResp.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.im.stream.StreamPublishResp();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            if (value = reader.int32())
+                                message.code = value;
+                            else
+                                delete message.code;
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if ((value = reader.stringVerify()).length)
+                                message.message = value;
+                            else
+                                delete message.message;
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.streamId = value;
+                            else
+                                delete message.streamId;
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            message.seq = reader.int64();
+                            message._seq = "seq";
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                                message.serverTime = value;
+                            else
+                                delete message.serverTime;
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * Decodes a StreamPublishResp message from the specified reader or buffer, length delimited.
+             * @function decodeDelimited
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @returns {im.stream.StreamPublishResp & im.stream.StreamPublishResp.$Shape} StreamPublishResp
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            StreamPublishResp.decodeDelimited = function(reader) {
+                if (!(reader instanceof $Reader))
+                    reader = new $Reader(reader);
+                return this.decode(reader, reader.uint32());
+            };
+
+            /**
+             * Verifies a StreamPublishResp message.
+             * @function verify
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {Object.<string,*>} message Plain object to verify
+             * @returns {string|null} `null` if valid, otherwise the reason why it is not
+             */
+            StreamPublishResp.verify = function (message, _depth) {
+                if (typeof message !== "object" || message === null)
+                    return "object expected";
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    return "max depth exceeded";
+                let properties = {};
+                if (message.code != null && $Object.hasOwnProperty.call(message, "code"))
+                    if (!$util.isInteger(message.code))
+                        return "code: integer expected";
+                if (message.message != null && $Object.hasOwnProperty.call(message, "message"))
+                    if (!$util.isString(message.message))
+                        return "message: string expected";
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId"))
+                    if (!$util.isInteger(message.streamId) && !(message.streamId && $util.isInteger(message.streamId.low) && $util.isInteger(message.streamId.high)))
+                        return "streamId: integer|Long expected";
+                if (message.seq != null && $Object.hasOwnProperty.call(message, "seq")) {
+                    properties._seq = 1;
+                    if (!$util.isInteger(message.seq) && !(message.seq && $util.isInteger(message.seq.low) && $util.isInteger(message.seq.high)))
+                        return "seq: integer|Long expected";
+                }
+                if (message.serverTime != null && $Object.hasOwnProperty.call(message, "serverTime"))
+                    if (!$util.isInteger(message.serverTime) && !(message.serverTime && $util.isInteger(message.serverTime.low) && $util.isInteger(message.serverTime.high)))
+                        return "serverTime: integer|Long expected";
+                return null;
+            };
+
+            /**
+             * Creates a StreamPublishResp message from a plain object. Also converts values to their respective internal types.
+             * @function fromObject
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {Object.<string,*>} object Plain object
+             * @returns {im.stream.StreamPublishResp} StreamPublishResp
+             */
+            StreamPublishResp.fromObject = function (object, _depth) {
+                if (object instanceof $root.im.stream.StreamPublishResp)
+                    return object;
+                if (!$util.isObject(object))
+                    throw $TypeError(".im.stream.StreamPublishResp: object expected");
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let message = new $root.im.stream.StreamPublishResp();
+                if (object.code != null)
+                    if ($Number(object.code) !== 0)
+                        message.code = object.code | 0;
+                if (object.message != null)
+                    if (typeof object.message !== "string" || object.message.length)
+                        message.message = $String(object.message);
+                if (object.streamId != null)
+                    if (typeof object.streamId === "object" ? object.streamId.low || object.streamId.high : $Number(object.streamId) !== 0)
+                        if ($util.Long)
+                            message.streamId = $util.Long.fromValue(object.streamId, false);
+                        else if (typeof object.streamId === "string")
+                            message.streamId = $parseInt(object.streamId, 10);
+                        else if (typeof object.streamId === "number")
+                            message.streamId = object.streamId;
+                        else if (typeof object.streamId === "object")
+                            message.streamId = new $util.LongBits(object.streamId.low >>> 0, object.streamId.high >>> 0).toNumber();
+                if (object.seq != null)
+                    if ($util.Long)
+                        message.seq = $util.Long.fromValue(object.seq, false);
+                    else if (typeof object.seq === "string")
+                        message.seq = $parseInt(object.seq, 10);
+                    else if (typeof object.seq === "number")
+                        message.seq = object.seq;
+                    else if (typeof object.seq === "object")
+                        message.seq = new $util.LongBits(object.seq.low >>> 0, object.seq.high >>> 0).toNumber();
+                if (object.serverTime != null)
+                    if (typeof object.serverTime === "object" ? object.serverTime.low || object.serverTime.high : $Number(object.serverTime) !== 0)
+                        if ($util.Long)
+                            message.serverTime = $util.Long.fromValue(object.serverTime, false);
+                        else if (typeof object.serverTime === "string")
+                            message.serverTime = $parseInt(object.serverTime, 10);
+                        else if (typeof object.serverTime === "number")
+                            message.serverTime = object.serverTime;
+                        else if (typeof object.serverTime === "object")
+                            message.serverTime = new $util.LongBits(object.serverTime.low >>> 0, object.serverTime.high >>> 0).toNumber();
+                return message;
+            };
+
+            /**
+             * Creates a plain object from a StreamPublishResp message. Also converts values to other types if specified.
+             * @function toObject
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {im.stream.StreamPublishResp} message StreamPublishResp
+             * @param {$protobuf.IConversionOptions} [options] Conversion options
+             * @returns {Object.<string,*>} Plain object
+             */
+            StreamPublishResp.toObject = function (message, options, _depth) {
+                if (!options)
+                    options = {};
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let object = {};
+                if (options.defaults) {
+                    object.code = 0;
+                    object.message = "";
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.streamId = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.streamId = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                    if ($util.Long) {
+                        let long = new $util.Long(0, 0, false);
+                        object.serverTime = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                    } else
+                        object.serverTime = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                }
+                if (message.code != null && $Object.hasOwnProperty.call(message, "code"))
+                    object.code = message.code;
+                if (message.message != null && $Object.hasOwnProperty.call(message, "message"))
+                    object.message = message.message;
+                if (message.streamId != null && $Object.hasOwnProperty.call(message, "streamId"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.streamId = typeof message.streamId === "number" ? $BigInt(message.streamId) : $util.Long.fromBits(message.streamId.low >>> 0, message.streamId.high >>> 0, false).toBigInt();
+                    else if (typeof message.streamId === "number")
+                        object.streamId = options.longs === $String ? $String(message.streamId) : message.streamId;
+                    else
+                        object.streamId = options.longs === $String ? $util.Long.prototype.toString.call(message.streamId) : options.longs === $Number ? new $util.LongBits(message.streamId.low >>> 0, message.streamId.high >>> 0).toNumber() : message.streamId;
+                if (message.seq != null && $Object.hasOwnProperty.call(message, "seq"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.seq = typeof message.seq === "number" ? $BigInt(message.seq) : $util.Long.fromBits(message.seq.low >>> 0, message.seq.high >>> 0, false).toBigInt();
+                    else if (typeof message.seq === "number")
+                        object.seq = options.longs === $String ? $String(message.seq) : message.seq;
+                    else
+                        object.seq = options.longs === $String ? $util.Long.prototype.toString.call(message.seq) : options.longs === $Number ? new $util.LongBits(message.seq.low >>> 0, message.seq.high >>> 0).toNumber() : message.seq;
+                if (message.serverTime != null && $Object.hasOwnProperty.call(message, "serverTime"))
+                    if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                        object.serverTime = typeof message.serverTime === "number" ? $BigInt(message.serverTime) : $util.Long.fromBits(message.serverTime.low >>> 0, message.serverTime.high >>> 0, false).toBigInt();
+                    else if (typeof message.serverTime === "number")
+                        object.serverTime = options.longs === $String ? $String(message.serverTime) : message.serverTime;
+                    else
+                        object.serverTime = options.longs === $String ? $util.Long.prototype.toString.call(message.serverTime) : options.longs === $Number ? new $util.LongBits(message.serverTime.low >>> 0, message.serverTime.high >>> 0).toNumber() : message.serverTime;
+                return object;
+            };
+
+            /**
+             * Converts this StreamPublishResp to JSON.
+             * @function toJSON
+             * @memberof im.stream.StreamPublishResp
+             * @instance
+             * @returns {Object.<string,*>} JSON object
+             */
+            StreamPublishResp.prototype.toJSON = function() {
+                return StreamPublishResp.toObject(this, $protobuf.util.toJSONOptions);
+            };
+
+            /**
+             * Gets the type url for StreamPublishResp
+             * @function getTypeUrl
+             * @memberof im.stream.StreamPublishResp
+             * @static
+             * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+             * @returns {string} The type url
+             */
+            StreamPublishResp.getTypeUrl = function(prefix) {
+                if (prefix === $undefined)
+                    prefix = "type.googleapis.com";
+                return prefix + "/im.stream.StreamPublishResp";
+            };
+
+            return StreamPublishResp;
+        })();
+
+        return stream;
     })();
 
     return im;

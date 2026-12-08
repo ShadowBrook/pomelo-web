@@ -81,6 +81,10 @@ export enum Cmd {
   CMD_PROFILE_UPDATE_REQ = 0x00C0,
   CMD_PROFILE_UPDATE_RESP = 0x00C1,
 
+  // LLM 流式回复 0x00D0-0x00D2（分片瞬态推送，不落库不占 seq；
+  // 收尾以 stream_id 为 messageId 落一条正式 C2C 消息，经 PULL 补齐）
+  CMD_STREAM_NOTIFY = 0x00D2,
+
   // 音视频通话 0x00B0-0x00B8（信令走 IM 通道，媒体直连 LiveKit SFU）
   CALL_INVITE_REQ = 0x00B0,
   CALL_INVITE_RESP = 0x00B1,
@@ -106,8 +110,16 @@ export enum MsgType {
   EMOJI = 6,
   FORWARD = 8,
   REPLY = 9,
+  // Markdown 文本（LLM bot 正文；渲染走 markdown 管线，老端按纯文本降级）
+  MARKDOWN = 10,
   // 系统消息（如音视频通话记录，居中灰条渲染）
   SYSTEM = 99,
+}
+
+// LLM 流式分片的内容种类（对齐后端 stream.proto ContentKind；0=正文为 proto3 缺省）
+export enum ContentKind {
+  ANSWER = 0,
+  REASONING = 1,
 }
 
 // ACK 类型
@@ -194,6 +206,30 @@ export interface IMClientEvents {
   groupMemberChange: (notify: GroupMemberChangeNotify) => void;
   // 音视频通话事件（S→C 的 CMD_CALL_EVENT_PUSH）
   callEvent: (event: CallEvent) => void;
+  // LLM 流式分片（S→C 的 CMD_STREAM_NOTIFY，瞬态推送：不动水位、不进 ACK）
+  stream: (chunk: StreamChunk) => void;
+}
+
+// S→C 流式分片事件（CMD_STREAM_NOTIFY body，proto im.stream.StreamChunk 归一化）。
+// messageId 即收尾正式消息将使用的服务端 snowflake id（>2^53，保持字符串）；
+// 收尾分片不推送（服务端 finish 只落库），正式消息由 PULL 通道补齐并升级本气泡。
+export interface StreamChunk {
+  /** 流 ID = 收尾正式消息的 messageId */
+  messageId: string;
+  /** 发送者 bot 用户 ID（会话对端） */
+  senderId: string;
+  /** 目标用户 ID（本账号） */
+  recipientId: string;
+  /** 0 起始分片序号（思考/正文穿插共用一条单调序列，SDK 按此去重） */
+  seqNo: number;
+  /** 增量文本（打字机内容，纯 append；按 kind 落到正文或思考区） */
+  delta: string;
+  /** 本片内容种类（思考/正文） */
+  kind: ContentKind;
+  /** 正文消息类型（TEXT/MARKDOWN，一条流一个值；0 视为 TEXT） */
+  msgType: MsgType;
+  /** 服务端接收时刻（Unix 毫秒；首片时间作为气泡 timestamp） */
+  createdAt: number;
 }
 
 // ================================================================

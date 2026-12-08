@@ -98,6 +98,7 @@ function MemberRow({
 
 export function ChatDetailPanel({ peerId, isGroup }: Props) {
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
   const friend = useFriendStore((s) => s.friends.find((f) => f.userId === peerId));
   const group = useGroupStore((s) => s.groups[peerId]);
   const members = useGroupStore((s) => s.groupMembers[peerId]);
@@ -166,7 +167,7 @@ export function ChatDetailPanel({ peerId, isGroup }: Props) {
   useEffect(() => {
     let cancelled = false;
     if (!isGroup && !friend) {
-      getProfile(peerId)
+      getProfile(peerId, token ?? '')
         .then((res) => {
           // 后端 ok() 把字段挂在顶层（{code, nickname, avatar, ...}），没有 data 包裹层
           if (!cancelled && res.nickname) {
@@ -178,7 +179,7 @@ export function ChatDetailPanel({ peerId, isGroup }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [peerId, isGroup, friend]);
+  }, [peerId, isGroup, friend, token]);
 
   const displayName = isGroup
     ? group?.name ?? peerId

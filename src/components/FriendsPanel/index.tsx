@@ -9,21 +9,22 @@ interface Props {
 
 export function FriendsPanel({ onChatWithFriend }: Props) {
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
   const { friends, pendingRequests, loadFriends, loadPendingRequests, acceptFriendRequest } = useFriendStore();
 
   useEffect(() => {
-    if (user) {
-      loadFriends(user.userId);
-      loadPendingRequests(user.userId);
+    if (token) {
+      loadFriends(token);
+      loadPendingRequests(token);
     }
-  }, [user, loadFriends, loadPendingRequests]);
+  }, [token, loadFriends, loadPendingRequests]);
 
   const handleAccept = async (friendId: string) => {
     if (!user) return;
     const result = await acceptFriendRequest(user.userId, friendId);
     if (result.success) {
       // 重新加载好友列表
-      loadFriends(user.userId);
+      if (token) loadFriends(token);
     }
   };
 

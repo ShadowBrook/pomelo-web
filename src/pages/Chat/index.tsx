@@ -34,8 +34,8 @@ export default function ChatPage() {
       ]);
       if (cancelled) return;
       connect(user.userId, token, user.userName, user.nickname);
-      useFriendStore.getState().loadFriends(user.userId);
-      useFriendStore.getState().loadPendingRequests(user.userId);
+      useFriendStore.getState().loadFriends(token);
+      useFriendStore.getState().loadPendingRequests(token);
     })();
     return () => {
       cancelled = true;

@@ -16,6 +16,9 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { useFriendStore } from '@/stores/useFriendStore';
 import { useGroupStore } from '@/stores/useGroupStore';
 import { sameOriginMediaUrl } from '@/utils/mediaUrl';
+import { MarkdownBody } from './MarkdownBody';
+import { MessageErrorBoundary } from './MessageErrorBoundary';
+import { ThinkingBlock } from './ThinkingBlock';
 
 /** 视频消息：封面缩略图 + 播放浮层 + 时长角标，点击弹出全屏播放页 */
 function VideoMessage({ url, thumbUrl, localThumbUrl, durationMs }: { url?: string; thumbUrl?: string; localThumbUrl?: string; durationMs?: number }) {
@@ -386,10 +389,19 @@ function renderTextWithMentions(content: string): React.ReactNode {
 }
 
 /** 按类型渲染消息正文（引用解包后递归复用）；localThumbUrl 是发送方本地视频封面 */
-function renderInner(msgType: number, content: string, url?: string, thumbUrl?: string, localThumbUrl?: string): React.ReactNode {
+function renderInner(msgType: number, content: string, url?: string, thumbUrl?: string, localThumbUrl?: string, streaming?: boolean): React.ReactNode {
   switch (msgType) {
     case MsgType.TEXT:
-      return <p className="whitespace-pre-wrap">{renderTextWithMentions(content)}</p>;
+      return (
+        <p className="whitespace-pre-wrap">
+          {renderTextWithMentions(content)}
+          {streaming && <span className="stream-cursor" aria-hidden="true" />}
+        </p>
+      );
+
+    case MsgType.MARKDOWN:
+      // bot 正文走 markdown 管线（哨兵光标 + 流式补闭合在组件内处理）
+      return <MarkdownBody content={content} streaming={streaming} />;
 
     case MsgType.SYSTEM: {
       // 通话记录：气泡文案带类型图标；左右侧由 MessageList 按服务端 outgoing 标记决定
@@ -479,7 +491,37 @@ function Body({ message }: { message: ChatMessage }) {
     );
   }
 
-  return renderInner(message.msgType, message.content, url, thumbUrl, message.localThumbUrl);
+  const body = renderInner(
+    message.msgType,
+    message.content,
+    url,
+    thumbUrl,
+    message.localThumbUrl,
+    message.streaming && !message.streamInterrupted,
+  );
+  // 流式中断（bot 断连/超时未收尾）：正文末尾标注，保留已出内容；
+  // 正式消息经 pull 补到后会按同 id 原地升级覆盖掉本标注
+  const interrupted = message.streaming && message.streamInterrupted && (
+    <div className="mt-1 text-[11px] text-text-sub/80">已中断</div>
+  );
+  if (message.reasoning) {
+    return (
+      <>
+        <ThinkingBlock message={message} />
+        {body}
+        {interrupted}
+      </>
+    );
+  }
+  if (interrupted) {
+    return (
+      <>
+        {body}
+        {interrupted}
+      </>
+    );
+  }
+  return body;
 }
 
 export const MessageBubble = React.memo(function MessageBubble({
@@ -570,7 +612,12 @@ export const MessageBubble = React.memo(function MessageBubble({
           <div className={`px-3 py-2 rounded-md text-sm break-words relative ${
             isSelf ? 'bg-bubble-self text-text-main bubble-self' : 'bg-bubble-other text-text-main border border-line shadow-sm bubble-other'
           }`}>
-            <Body message={message} />
+            <MessageErrorBoundary
+              fallback={message.content}
+              resetKey={`${message.id}:${message.streaming ? 's' : 'd'}`}
+            >
+              <Body message={message} />
+            </MessageErrorBoundary>
           </div>
         </div>
         {/* hover 操作：引用 / 转发 / 多选（多选模式与通话记录等系统消息下隐藏） */}

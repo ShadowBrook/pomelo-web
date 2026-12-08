@@ -41,12 +41,14 @@ export function ChatWindowContent({ peerId }: { peerId: string }) {
     setDetailOpen(!isMobile);
   }, [isMobile]);
 
+  const token = useAuthStore((st) => st.token);
+
   // 头像懒刷新：进入单聊时拉一次最新资料（服务端读侧签名），回填好友与会话缓存。
   // 不做变更扇出推送；群聊成员头像由 ChatDetailPanel 打开时的 getGroupMembers 刷新。
   useEffect(() => {
     if (s.isGroup) return;
     let cancelled = false;
-    api.getProfile(peerId).then((p) => {
+    api.getProfile(peerId, token ?? '').then((p) => {
       if (cancelled || !p || p.code !== 0 || !p.avatar) return;
       const avatar = sameOriginMediaUrl(p.avatar);
       const friendState = useFriendStore.getState();
@@ -68,7 +70,7 @@ export function ChatWindowContent({ peerId }: { peerId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [peerId, s.isGroup]);
+  }, [peerId, s.isGroup, token]);
 
   // 通话入口：单聊直接拨给对端；群聊先选人（多选上限见 GroupCallDialog）再发起群聊通话
   const startCall = (mediaType: CallMediaType) => {
