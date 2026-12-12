@@ -112,6 +112,31 @@ export function MessageList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, streamingLen]);
 
+  // 内容不足一屏时容器没有可滚动高度，scroll 事件永远不会触发，顶部的
+  // 「滚到顶加载历史」就成了一条死路（典型：会话里只有刚推送来的一条通话记录，
+  // 服务端明明还有历史却永远拉不下来）。渲染后主动补拉一页，补完再判断，
+  // 直到内容可滚动或服务端确认没有更早的。
+  const autoFillRef = useRef(-1);
+  useEffect(() => {
+    autoFillRef.current = -1;
+  }, [peerId]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !onLoadMore || loadingHistory || !hasMore) return;
+    // 空会话由 openConversation 拉首页，这里只管「有内容但不满一屏」
+    if (messages.length === 0 || pendingLoadRef.current) return;
+    if (el.scrollHeight > el.clientHeight) return;
+    // 上一次补拉没有带来任何新消息（全重复/失败）就停手，避免同一游标无限重试
+    if (autoFillRef.current === messages.length) return;
+    autoFillRef.current = messages.length;
+    pendingLoadRef.current = true;
+    prevScrollHeightRef.current = el.scrollHeight;
+    prevScrollTopRef.current = el.scrollTop;
+    window.clearTimeout(pendingLoadTimerRef.current);
+    pendingLoadTimerRef.current = window.setTimeout(() => { pendingLoadRef.current = false; }, 15000);
+    onLoadMore();
+  }, [messages.length, loadingHistory, hasMore, onLoadMore, peerId]);
+
   if (messages.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center text-text-sub text-sm bg-chat-bg">
