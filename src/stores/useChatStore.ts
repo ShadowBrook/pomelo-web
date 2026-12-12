@@ -112,6 +112,18 @@ function toChatMessage(m: IncomingMessage, peerId: string): ChatMessage {
 }
 
 /**
+ * 拉取失败（code != 0）不能当成「没有更早的历史」：PULL_RESP 的错误分支同样带着
+ * hasMore=false，直接采信会把会话永久标成到底，之后连重试机会都没有。
+ * 抛出交给调用方 catch，保留 hasMoreHistory 原状。
+ * code 缺省视为成功（SDK 正常路径一定会回填，仅测试桩可能省略）。
+ */
+function ensurePullOk(res: { code?: number; message?: string }): void {
+  if (res.code != null && res.code !== 0) {
+    throw new Error(res.message || `拉取历史失败（code=${res.code}）`);
+  }
+}
+
+/**
  * 清洗持久化消息中的遗留重复：旧版本地发送的消息以客户端生成的 id 持久化，
  * 刷新后历史拉取会再写入同一条消息的服务端 id 副本（两个 id 并存）。
  * seq 由服务端分配；C2C 两个方向各自计数，需按消息方向区分后再判重。
@@ -716,6 +728,7 @@ export const useChatStore = create<ChatState>()(
           try {
             const res = await client.pullGroupMessages(peerId, oldestSeq, 50, true);
           // 服务端说没有更早的了：记住结论，下次翻到本地尽头就不必再问
+          ensurePullOk(res);
           markServerExhausted(peerId, !res.hasMore);
             const historyMsgs: ChatMessage[] = (res.messages || []).map(m => toChatMessage(m, peerId));
             set((s) => {
@@ -758,6 +771,7 @@ export const useChatStore = create<ChatState>()(
         set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: true } }));
         try {
           const res = await client.pullHistory(peerId, serverOldest, oldestId);
+          ensurePullOk(res);
           markServerExhausted(peerId, !res.hasMore);
           const historyMsgs: ChatMessage[] = (res.messages || []).map(m => ({
             id: String(m.id), senderId: m.senderId, recipientId: m.recipientId ?? '',
@@ -812,6 +826,7 @@ export const useChatStore = create<ChatState>()(
             set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: true } }));
             try {
               const res = await client.pullGroupMessages(peerId, 0, 50, true);
+              ensurePullOk(res);
               markServerExhausted(peerId, !res.hasMore);
               const msgs: ChatMessage[] = (res.messages || []).map(m => toChatMessage(m, peerId));
               // backward=true 返回 seq 降序，需反转为正序
@@ -864,6 +879,7 @@ export const useChatStore = create<ChatState>()(
           set((s) => ({ loadingHistory: { ...s.loadingHistory, [peerId]: true } }));
           try {
             const res = await client.pullHistory(peerId, 0);
+            ensurePullOk(res);
             markServerExhausted(peerId, !res.hasMore);
             const msgs: ChatMessage[] = (res.messages || []).map(m => ({
               id: String(m.id), senderId: m.senderId, recipientId: m.recipientId ?? '',
@@ -883,15 +899,20 @@ export const useChatStore = create<ChatState>()(
           return;
         }
 
-        // 有缓存：若存在缺 url 的媒体消息（发送方自己发的，localUrl 未持久化），
-        // 后台拉最新一页刷新 presigned url；存在流式气泡时也拉一页（正式消息
-        // 可能已落库，拿回来升级）；其余情况直接返回。
-        // 新消息已由实时推送(C2C_NOTIFY) + 重连离线同步(pullPending) 投递到 store。
+        // 有缓存时仍可能要补拉最新一页：
+        //   - 媒体消息缺签名 url（发送方本地副本）
+        //   - 存在流式气泡（正式消息可能已落库，拿回来升级）
+        //   - 本地不足一页：缓存可能只装着推送来的新消息（典型是刚结束的通话记录），
+        //     这时内容往往不满一屏，没有滚动事件能触发 loadMoreHistory，旧历史就永远拉不下来
+        // 其余情况直接返回（新消息由实时推送 + 重连离线同步投递）。
         const needUrlRefresh = cached.some((m) => contentNeedsSignedUrl(m.msgType, m.content));
         const hasStreaming = cached.some((m) => m.streaming);
-        if (!needUrlRefresh && !hasStreaming) return;
+        const thinCache = cached.length < LOCAL_PAGE && get().hasMoreHistory[peerId] !== false;
+        if (!needUrlRefresh && !hasStreaming && !thinCache) return;
         try {
           const res = await client.pullHistory(peerId, 0);
+          ensurePullOk(res);
+          markServerExhausted(peerId, !res.hasMore);
           const fresh = (res.messages || []).map((m) => ({
             id: String(m.id), senderId: m.senderId, recipientId: m.recipientId ?? '',
             senderUserName: m.senderUserName, senderNickname: m.senderNickname,
@@ -912,10 +933,13 @@ export const useChatStore = create<ChatState>()(
               }
             }
             merged.sort((a, b) => a.timestamp - b.timestamp);
-            return { messages: { ...s.messages, [peerId]: merged } };
+            return {
+              messages: { ...s.messages, [peerId]: merged },
+              hasMoreHistory: { ...s.hasMoreHistory, [peerId]: res.hasMore },
+            };
           });
         } catch (e) {
-          console.error('刷新媒体签名失败:', e);
+          console.error('拉取会话最新一页失败:', e);
         }
       },
 

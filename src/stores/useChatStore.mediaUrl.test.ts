@@ -66,23 +66,23 @@ describe('媒体消息签名 URL 补齐', () => {
 
   it('滚动加载更早历史时，本地副本的签名 url 被补齐', async () => {
     const local: ChatMessage = {
-      id: 'server-2', senderId: '__self__', recipientId: 'peer-1', msgType: MsgType.VOICE,
+      id: 'server-2', senderId: '__self__', recipientId: 'peer-2', msgType: MsgType.VOICE,
       content: JSON.stringify({ key: 'voice/b.webm', duration: 8000 }),
       status: 'sent', timestamp: 1000,
     };
-    useChatStore.setState({ messages: { 'peer-1': [local] } });
+    useChatStore.setState({ messages: { 'peer-2': [local] } });
     fakeClient.pullHistory.mockResolvedValue({
       messages: [{
-        id: 'server-2', senderId: 'me', recipientId: 'peer-1', msgType: MsgType.VOICE,
+        id: 'server-2', senderId: 'me', recipientId: 'peer-2', msgType: MsgType.VOICE,
         content: JSON.stringify({ key: 'voice/b.webm', duration: 8000, url: 'http://localhost:9002/voice/b.webm?sig=2' }),
         createdAt: 1000, seq: 2,
       }],
       hasMore: true,
     });
 
-    await useChatStore.getState().loadMoreHistory('peer-1', 'c2c');
+    await useChatStore.getState().loadMoreHistory('peer-2', 'c2c');
 
-    const msgs = useChatStore.getState().messages['peer-1'];
+    const msgs = useChatStore.getState().messages['peer-2'];
     expect(msgs).toHaveLength(1);
     expect(msgs[0].content).toContain('sig=2');
   });

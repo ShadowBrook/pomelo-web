@@ -36,6 +36,14 @@ export default function ChatPage() {
       connect(user.userId, token, user.userName, user.nickname);
       useFriendStore.getState().loadFriends(token);
       useFriendStore.getState().loadPendingRequests(token);
+      // 默认打开的会话由另一个 effect 在挂载时切换（早于 connect），那时还没有
+      // IMClient，openConversation 会直接返回；连上网关后补拉一次当前会话，
+      // 否则刷新后首屏那个会话永远拿不到历史（缓存薄时尤其明显）。
+      const activePeerId = useConversationStore.getState().activePeerId;
+      if (activePeerId) {
+        const type = useConversationStore.getState().conversations[activePeerId]?.type ?? 'c2c';
+        void useChatStore.getState().openConversation(activePeerId, type);
+      }
     })();
     return () => {
       cancelled = true;

@@ -19,6 +19,7 @@ const { fakeClient } = vi.hoisted(() => ({
 vi.mock('@/hooks/useIMClient', () => ({ getIMClient: () => fakeClient }));
 
 import * as idb from '@/utils/idb';
+import { MsgType } from '@/sdk/types';
 import { useChatStore, groupPullCursor, localInboxWatermark } from './useChatStore';
 import { useConversationStore } from './useConversationStore';
 import { useAuthStore } from './useAuthStore';
@@ -212,5 +213,83 @@ describe('历史翻页：先本地、后服务端', () => {
 
     // 消息 id 超出 JS 安全整数范围，必须以字符串原样传递
     expect(fakeClient.pullHistory.mock.calls[0].slice(1, 3)).toEqual([300, '9007199254740993']);
+  });
+});
+
+describe('打开会话：缓存薄时补拉首页（推送先到 / 首装无缓存）', () => {
+  it('缓存只有推送来的单条消息时，仍拉最新一页并合并旧历史', async () => {
+    useChatStore.setState({
+      messages: {
+        'peer-11': [
+          {
+            id: 'call-1', senderId: 'peer-11', recipientId: 'me', msgType: MsgType.SYSTEM,
+            content: '{"kind":"call","durationMs":13000}', status: 'delivered', timestamp: 1000, seq: 3,
+          },
+        ],
+      },
+      hasMoreHistory: {},
+      loadingHistory: {},
+    });
+    fakeClient.pullHistory.mockResolvedValue({
+      messages: [
+        { id: 'srv-old', senderId: 'peer-11', recipientId: 'me', msgType: 1, content: '更早的消息', createdAt: 500, seq: 1 } as never,
+        { id: 'call-1', senderId: 'peer-11', recipientId: 'me', msgType: MsgType.SYSTEM, content: '{"kind":"call","durationMs":13000}', createdAt: 1000, seq: 3 } as never,
+      ],
+      hasMore: true,
+      code: 0,
+      message: '',
+    });
+
+    await useChatStore.getState().openConversation('peer-11', 'c2c');
+
+    // 有缓存也不能跳过首页：否则只有一条消息时列表不可滚动，永远触发不了 loadMoreHistory
+    expect(fakeClient.pullHistory).toHaveBeenCalledTimes(1);
+    expect(fakeClient.pullHistory.mock.calls[0][1]).toBe(0);
+    const state = useChatStore.getState();
+    expect(state.messages['peer-11'].map((m) => m.id)).toEqual(['srv-old', 'call-1']);
+    expect(state.hasMoreHistory['peer-11']).toBe(true);
+  });
+
+  it('缓存已满一页且不需要刷签名时，不额外打扰服务端', async () => {
+    const fullPage = Array.from({ length: 50 }, (_, i) => ({
+      id: `m-${i}`, senderId: 'peer-12', recipientId: 'me', msgType: 1,
+      content: `msg-${i}`, status: 'seen' as const, timestamp: 100 + i,
+    }));
+    useChatStore.setState({
+      messages: { 'peer-12': fullPage },
+      hasMoreHistory: {},
+      loadingHistory: {},
+    });
+
+    await useChatStore.getState().openConversation('peer-12', 'c2c');
+
+    expect(fakeClient.pullHistory).not.toHaveBeenCalled();
+  });
+
+  it('首页拉取失败不把会话永久标成「没有更早的历史」', async () => {
+    useChatStore.setState({
+      messages: {
+        'peer-13': [
+          {
+            id: 'call-1', senderId: 'peer-13', recipientId: 'me', msgType: MsgType.SYSTEM,
+            content: '{}', status: 'delivered', timestamp: 1000, seq: 3,
+          },
+        ],
+      },
+      hasMoreHistory: {},
+      loadingHistory: {},
+    });
+    fakeClient.pullHistory.mockResolvedValue({
+      messages: [],
+      hasMore: false,
+      code: 500,
+      message: '服务请求失败或超时',
+    });
+
+    await useChatStore.getState().openConversation('peer-13', 'c2c');
+
+    const state = useChatStore.getState();
+    expect(state.hasMoreHistory['peer-13']).toBeUndefined();
+    expect(state.messages['peer-13'].map((m) => m.id)).toEqual(['call-1']);
   });
 });
