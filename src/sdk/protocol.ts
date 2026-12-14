@@ -92,6 +92,20 @@ export function encode(
   return buf;
 }
 
+const MIN_FRAME_BYTES = 26;
+const MAX_HEADER_COUNT = 1024;
+
+function readCheckedLength(view: DataView, offset: number, totalBytes: number, field: string): number {
+  if (offset + 4 > totalBytes) {
+    throw new Error(`Truncated frame reading ${field} at offset ${offset}`);
+  }
+  const len = view.getInt32(offset, false);
+  if (len < 0 || offset + 4 + len > totalBytes) {
+    throw new Error(`Invalid ${field} length: ${len} at offset ${offset} (total=${totalBytes})`);
+  }
+  return len;
+}
+
 /**
  * 解码二进制 ArrayBuffer 为消息对象
  *
@@ -104,7 +118,11 @@ export function decode(buffer: ArrayBuffer): {
   body: Uint8Array | null;
   varHeaders: Record<string, string>;
 } {
+  if (buffer.byteLength < MIN_FRAME_BYTES) {
+    throw new Error(`Frame too short: ${buffer.byteLength} bytes (min ${MIN_FRAME_BYTES})`);
+  }
   const view = new DataView(buffer);
+  const totalBytes = buffer.byteLength;
   let p = 4; // 跳过 totalLen
 
   // magic
@@ -121,7 +139,8 @@ export function decode(buffer: ArrayBuffer): {
   const cmd = view.getInt32(p, false); p += 4;
 
   // messageId
-  const msgIdLen = view.getInt32(p, false); p += 4;
+  const msgIdLen = readCheckedLength(view, p, totalBytes, 'messageId');
+  p += 4;
   let messageId = '';
   if (msgIdLen > 0) {
     messageId = decoder.decode(new Uint8Array(buffer, p, msgIdLen));
@@ -130,17 +149,26 @@ export function decode(buffer: ArrayBuffer): {
 
   // varHeaders — 读取并返回（im-sdk.js 原版丢弃了，我们保留）
   const varHeaders: Record<string, string> = {};
+  if (p + 4 > totalBytes) {
+    throw new Error(`Truncated frame reading hdrCnt at offset ${p}`);
+  }
   const hdrCnt = view.getInt32(p, false); p += 4;
+  if (hdrCnt < 0 || hdrCnt > MAX_HEADER_COUNT) {
+    throw new Error(`Invalid header count: ${hdrCnt}`);
+  }
   for (let i = 0; i < hdrCnt; i++) {
-    const keyLen = view.getInt32(p, false); p += 4;
+    const keyLen = readCheckedLength(view, p, totalBytes, 'headerKey');
+    p += 4;
     const key = decoder.decode(new Uint8Array(buffer, p, keyLen)); p += keyLen;
-    const valLen = view.getInt32(p, false); p += 4;
+    const valLen = readCheckedLength(view, p, totalBytes, 'headerVal');
+    p += 4;
     const val = decoder.decode(new Uint8Array(buffer, p, valLen)); p += valLen;
     varHeaders[key] = val;
   }
 
   // body：Protobuf 编码的原始字节
-  const bodyLen = view.getInt32(p, false); p += 4;
+  const bodyLen = readCheckedLength(view, p, totalBytes, 'body');
+  p += 4;
   let body: Uint8Array | null = null;
   if (bodyLen > 0) {
     body = new Uint8Array(buffer, p, bodyLen).slice();

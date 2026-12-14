@@ -30,6 +30,16 @@ interface AuthState {
   setEmail: (email: string) => void;
 }
 
+const logoutCleanups = new Set<() => void>();
+
+/** 注册登出清理回调（供业务 store / 页面注册，确保主动与被动登出都能清干净状态） */
+export function onLogoutCleanup(fn: () => void): () => void {
+  logoutCleanups.add(fn);
+  return () => {
+    logoutCleanups.delete(fn);
+  };
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -40,6 +50,9 @@ export const useAuthStore = create<AuthState>()(
       login: async (userName: string, password: string) => {
         const res = await api.login(userName, password);
         if (res.code === 0) {
+          if (!res.token) {
+            throw new Error('登录响应缺少凭证');
+          }
           set({
             user: {
               userId: res.userId!,
@@ -49,7 +62,7 @@ export const useAuthStore = create<AuthState>()(
               signature: res.signature || '',
               email: res.email || '',
             },
-            token: res.token || 'test-token',
+            token: res.token,
             isLoggedIn: true,
           });
         } else {
@@ -57,19 +70,23 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      register: async (userName: string, nickname: string, password: string, avatar?: string) => {
-        const res = await api.register(userName, nickname, password, avatar);
+      register: async (userName: string, nickname: string, password: string, avatar?: string, email?: string) => {
+        const res = await api.register(userName, nickname, password, avatar, email);
         if (res.code === 0 || res.code === 201) {
+          if (!res.token) {
+            throw new Error('注册响应缺少凭证');
+          }
           // 注册成功，后端返回 Snowflake userId（字符串）
           set({
             user: {
               userId: res.userId!,
               userName: userName,
               nickname,
-              avatar: avatar || '',
+              avatar: sameOriginMediaUrl(avatar || ''),
               signature: '',
+              email: email || '',
             },
-            token: res.token || 'test-token',
+            token: res.token,
             isLoggedIn: true,
           });
         } else if (res.code === 409) {
@@ -82,6 +99,13 @@ export const useAuthStore = create<AuthState>()(
 
       logout: () => {
         set({ user: null, token: null, isLoggedIn: false });
+        for (const cleanup of logoutCleanups) {
+          try {
+            cleanup();
+          } catch {
+            // 清理回调互不阻塞
+          }
+        }
       },
 
       restoreSession: () => {
@@ -113,3 +137,7 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+api.setUnauthorizedHandler(() => {
+  useAuthStore.getState().logout();
+});

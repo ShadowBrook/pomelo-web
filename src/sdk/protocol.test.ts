@@ -122,6 +122,16 @@ describe('protocol encode/decode (Protobuf codec)', () => {
     view.setInt32(4, 0xdeadbeef, false);
     expect(() => decode(buf)).toThrow(/Invalid magic/);
   });
+
+  it('截断帧或非法长度字段：decode 抛出显式错误', () => {
+    expect(() => decode(new ArrayBuffer(10))).toThrow(/Frame too short/);
+
+    const buf = encode(Cmd.PING, '1', null, userId);
+    const view = new DataView(buf);
+    // offset 14 为 msgIdLen，改为负值应抛错
+    view.setInt32(14, -1, false);
+    expect(() => decode(buf)).toThrow(/Invalid messageId length/);
+  });
 });
 
 describe('generateId', () => {
