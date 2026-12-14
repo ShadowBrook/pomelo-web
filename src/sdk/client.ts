@@ -88,7 +88,8 @@ export class IMClient {
   private receivedBuffer: Set<string> = new Set();
   private ackTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Fix 7：已接收消息 ID 去重，避免重复计数
+  // Fix 7：已接收消息 ID 有界去重（FIFO 淘汰，避免长连接期间内存无限增长）
+  private static readonly MAX_RECEIVED_IDS = 10_000;
   private receivedMessageIds: Set<string> = new Set();
 
   // LLM 流式（CMD_STREAM_NOTIFY）：活跃流的状态。key = stream_id（即收尾正式消息
@@ -268,6 +269,7 @@ export class IMClient {
     }
     this.streamSeqs.clear();
     this.streamPullAttempts = 0;
+    this.receivedMessageIds.clear();
 
     // 将 pending 中的消息标记为 failed
     for (const [id, msg] of this.pendingQueue) {
@@ -1106,6 +1108,10 @@ export class IMClient {
   private _onMessageReceived(msg: IncomingMessage): void {
     // Fix 7：去重，避免重复消息触发多次 message 事件导致未读数重复计数
     if (this.receivedMessageIds.has(msg.id)) return;
+    if (this.receivedMessageIds.size >= IMClient.MAX_RECEIVED_IDS) {
+      const oldest = this.receivedMessageIds.values().next().value;
+      if (oldest !== undefined) this.receivedMessageIds.delete(oldest);
+    }
     this.receivedMessageIds.add(msg.id);
 
     // 流已收尾（正式消息 id = stream_id）：从活跃流表摘除并停掉收尾 pull，

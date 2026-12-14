@@ -1,5 +1,6 @@
-import { useCallback, useEffect } from 'react';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
+import { onLogoutCleanup, useAuthStore } from '@/stores/useAuthStore';
+import { useCallStore } from '@/stores/useCallStore';
 import { useIMClient } from '@/hooks/useIMClient';
 import { useChatStore } from '@/stores/useChatStore';
 import { useConversationStore } from '@/stores/useConversationStore';
@@ -10,12 +11,14 @@ import { useWindowStore } from '@/stores/useWindowStore';
 import { useConnStore } from '@/stores/useConnStore';
 import { useUnreadCount } from '@/hooks/useUnreadCount';
 import { IMShell } from '@/components/IMShell';
-import { CallOverlay } from '@/components/CallOverlay';
 import { ToastHost } from '@/components/ToastHost';
+
+const CallOverlay = lazy(() => import('@/components/CallOverlay').then((m) => ({ default: m.CallOverlay })));
 
 export default function ChatPage() {
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
+  const callPhase = useCallStore((s) => s.phase);
   const { connect, disconnect, errorMessage, kickedReason } = useIMClient();
   const { totalUnread } = useUnreadCount();
 
@@ -75,19 +78,23 @@ export default function ChatPage() {
     };
   }, [handleReconnect]);
 
-  // 退出登录（MainPanel 底栏通过 useConnStore 触发）
-  const handleLogout = useCallback(() => {
-    // 1. 先断开 WebSocket（避免状态清除后还有事件回调修改 state）
+  const clearSessionStores = useCallback(() => {
     disconnect();
-    // 2. 清理所有用户状态（消息、会话、好友、群、窗口）
     useChatStore.getState().clearAll();
     useConversationStore.getState().clearAll();
     useFriendStore.getState().clearAll();
     useGroupStore.getState().clearAll();
     useWindowStore.getState().clearAll();
-    // 3. 清除认证状态 → ProtectedRoute 自动跳转 /login
-    useAuthStore.getState().logout();
   }, [disconnect]);
+
+  // 被动登出（401 / kicked / authExpired）同样清理内存中的业务 Store
+  useEffect(() => onLogoutCleanup(clearSessionStores), [clearSessionStores]);
+
+  // 退出登录（MainPanel 底栏通过 useConnStore 触发）
+  const handleLogout = useCallback(() => {
+    // 1. 清除认证状态 → onLogoutCleanup 自动断开连接并清理所有业务 Store
+    useAuthStore.getState().logout();
+  }, []);
 
   useEffect(() => {
     useConnStore.getState().setLogout(handleLogout);
@@ -114,8 +121,12 @@ export default function ChatPage() {
       {/* 聊天界面填满整个视口 */}
       <IMShell />
 
-      {/* 音视频通话浮层（来电/呼出/通话中） */}
-      <CallOverlay />
+      {/* 音视频通话浮层（仅在非空闲态按需加载 livekit-client） */}
+      {callPhase !== 'idle' && (
+        <Suspense fallback={null}>
+          <CallOverlay />
+        </Suspense>
+      )}
 
       <ToastHost />
     </div>

@@ -1,5 +1,12 @@
 const BASE_URL = '/api';
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/** 注册 HTTP 401 未授权回调（由 auth store 在初始化时注入，避免 api ↔ store 循环依赖） */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 interface ApiResponse<T = any> {
   code: number;
   message: string;
@@ -28,8 +35,7 @@ async function request<T = any>(path: string, options?: RequestInit): Promise<Ap
     if (path.startsWith('/user/login') || path.startsWith('/user/register')) {
       throw new Error(msg);
     }
-    const { useAuthStore } = await import('@/stores/useAuthStore');
-    useAuthStore.getState().logout();
+    unauthorizedHandler?.();
     throw new Error(msg);
   }
 
