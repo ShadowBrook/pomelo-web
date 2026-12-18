@@ -3830,6 +3830,9 @@ export namespace im {
             /** C2GNotify clientMsgId. */
             clientMsgId?: (number|Long|null);
 
+            /** C2GNotify syncOnly. */
+            syncOnly?: (boolean|null);
+
             /**
              * Creates a new C2GNotify instance using the specified properties.
              * @param [properties] Properties to set
@@ -3934,6 +3937,9 @@ export namespace im {
 
                 /** C2GNotify clientMsgId */
                 clientMsgId?: (number|Long|null);
+
+                /** C2GNotify syncOnly */
+                syncOnly?: (boolean|null);
 
                 /** Unknown fields preserved while decoding when enabled */
                 $unknowns?: Uint8Array[];

@@ -164,3 +164,70 @@ export async function getPendingFriends(token: string) {
     { userId: string; userName: string; nickname: string; avatar: string; requestedAt: number }[]
   >('/friends/pending', { headers: authHeaders(token) });
 }
+
+export interface AdminAiConfig {
+  format: 'echo' | 'openai' | 'anthropic';
+  baseUrl: string;
+  apiKeyMasked?: string;
+  hasApiKey?: boolean;
+  apiKey?: string;
+  model: string;
+  maxTokens: number;
+  systemPrompt: string;
+  serverFallback: boolean;
+  botUserIds: string;
+}
+
+export interface AdminOssConfig {
+  endpoint: string;
+  publicEndpoint: string;
+  bucket: string;
+  accessKey: string;
+  secretKeyMasked?: string;
+  hasSecretKey?: boolean;
+  secretKey?: string;
+  putUrlTtlSeconds: number;
+  getUrlTtlSeconds: number;
+}
+
+export interface AdminConfigView {
+  ai: AdminAiConfig;
+  oss: AdminOssConfig;
+}
+
+export async function getAdminConfig(token: string): Promise<ApiResponse & AdminConfigView> {
+  return request('/admin/config', { headers: authHeaders(token) }) as Promise<ApiResponse & AdminConfigView>;
+}
+
+export async function updateAdminAiConfig(
+  token: string,
+  payload: Partial<AdminAiConfig>,
+): Promise<ApiResponse & AdminConfigView> {
+  return request('/admin/config/ai', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(payload),
+  }) as Promise<ApiResponse & AdminConfigView>;
+}
+
+export async function updateAdminOssConfig(
+  token: string,
+  payload: Partial<AdminOssConfig>,
+): Promise<ApiResponse & AdminConfigView> {
+  return request('/admin/config/oss', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(payload),
+  }) as Promise<ApiResponse & AdminConfigView>;
+}
+
+export async function testAdminOssConfig(
+  token: string,
+  payload: Partial<AdminOssConfig>,
+): Promise<ApiResponse & { ok: boolean; bucketExists: boolean; latencyMs: number }> {
+  return request('/admin/config/oss/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(payload),
+  }) as Promise<ApiResponse & { ok: boolean; bucketExists: boolean; latencyMs: number }>;
+}

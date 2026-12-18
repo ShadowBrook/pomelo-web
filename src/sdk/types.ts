@@ -203,11 +203,22 @@ export interface IMClientEvents {
   friendDeleted: (notify: FriendDeleteNotify) => void;
   // 群聊相关事件
   groupMessage: (msg: GroupMessage) => void;
+  // 超大群读扩散轻量信令（C2GNotify.sync_only=true，不含正文，由客户端按需拉取）
+  groupSync: (signal: GroupSyncSignal) => void;
   groupMemberChange: (notify: GroupMemberChangeNotify) => void;
   // 音视频通话事件（S→C 的 CMD_CALL_EVENT_PUSH）
   callEvent: (event: CallEvent) => void;
   // LLM 流式分片（S→C 的 CMD_STREAM_NOTIFY，瞬态推送：不动水位、不进 ACK）
   stream: (chunk: StreamChunk) => void;
+}
+
+// S→C 超大群读扩散轻量同步信令（C2GNotify.sync_only=true）
+export interface GroupSyncSignal {
+  groupId: string;
+  seq: number;
+  messageId: string;
+  senderId: string;
+  name?: string;
 }
 
 // S→C 流式分片事件（CMD_STREAM_NOTIFY body，proto im.stream.StreamChunk 归一化）。

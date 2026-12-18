@@ -1702,6 +1702,19 @@ export class IMClient {
 
       case Cmd.C2G_NOTIFY: {
         const g = plain(im.group.C2GNotify, body);
+        if (g?.syncOnly) {
+          const groupId = g.groupId != null ? String(g.groupId) : '';
+          if (groupId) {
+            this._emit('groupSync', {
+              groupId,
+              seq: g.seq != null ? Number(g.seq) : 0,
+              messageId: g.messageId != null && String(g.messageId) !== '0' ? String(g.messageId) : messageId,
+              senderId: g.senderId != null ? String(g.senderId) : '',
+              name: g.name,
+            });
+          }
+          break;
+        }
         const msg = this._c2gNotifyToGroupMessage(g, messageId);
         this._emit('groupMessage', msg);
         break;

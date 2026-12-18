@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useConnStore } from '@/stores/useConnStore';
 import { toast } from '@/stores/useToastStore';
@@ -11,13 +12,14 @@ import { AvatarCropperDialog } from '@/components/AvatarCropperDialog';
 import { TermsDialog } from '@/components/TermsDialog';
 
 import { CachedImg } from '@/components/CachedImg';
-type MenuKey = 'profile' | 'signature' | 'password' | 'bindEmail' | 'logout' | 'about' | 'help' | 'terms';
+type MenuKey = 'profile' | 'signature' | 'password' | 'bindEmail' | 'admin' | 'logout' | 'about' | 'help' | 'terms';
 
 /** 头像图片上限：头像走通用媒体上传通道，客户端先做体积约束 */
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 /** 主面板头部用户卡（深蓝，参考 rb_main1 左上）：头像/昵称/签名/⚙菜单 */
 export function UserCardTitle() {
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const connState = useConnStore((s) => s.state);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -40,6 +42,10 @@ export function UserCardTitle() {
 
   const handleMenu = (key: MenuKey) => {
     setMenuOpen(false);
+    if (key === 'admin') {
+      navigate('/admin');
+      return;
+    }
     if (key === 'signature') {
       setSignatureDraft(user?.signature || '');
       setDialog('signature');
@@ -155,6 +161,7 @@ export function UserCardTitle() {
     { key: 'profile', label: '个人信息' },
     { key: 'password', label: '修改密码' },
     { key: 'bindEmail', label: '绑定邮箱' },
+    ...(user?.isAdmin ? [{ key: 'admin' as MenuKey, label: '管理后台' }] : []),
     { key: 'logout', label: '退出登陆', danger: true },
     { key: 'about', label: '关于我们' },
     { key: 'help', label: '帮助中心' },

@@ -10188,6 +10188,7 @@ export const im = $root.im = (() => {
              * @property {number|Long|null} [seq] C2GNotify seq
              * @property {number|Long|null} [messageId] C2GNotify messageId
              * @property {number|Long|null} [clientMsgId] C2GNotify clientMsgId
+             * @property {boolean|null} [syncOnly] C2GNotify syncOnly
              * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
              */
 
@@ -10275,6 +10276,14 @@ export const im = $root.im = (() => {
              */
             C2GNotify.prototype.clientMsgId = null;
 
+            /**
+             * C2GNotify syncOnly.
+             * @member {boolean|null|undefined} syncOnly
+             * @memberof im.group.C2GNotify
+             * @instance
+             */
+            C2GNotify.prototype.syncOnly = null;
+
             // OneOf field names bound to virtual getters and setters
             let $oneOfFields;
 
@@ -10299,6 +10308,12 @@ export const im = $root.im = (() => {
             // Virtual OneOf for proto3 optional field
             $Object.defineProperty(C2GNotify.prototype, "_clientMsgId", {
                 get: $util.oneOfGetter($oneOfFields = ["clientMsgId"]),
+                set: $util.oneOfSetter($oneOfFields)
+            });
+
+            // Virtual OneOf for proto3 optional field
+            $Object.defineProperty(C2GNotify.prototype, "_syncOnly", {
+                get: $util.oneOfGetter($oneOfFields = ["syncOnly"]),
                 set: $util.oneOfSetter($oneOfFields)
             });
 
@@ -10348,6 +10363,8 @@ export const im = $root.im = (() => {
                     writer.uint32(/* id 6, wireType 0 =*/48).int64(message.messageId);
                 if (message.clientMsgId != null && $Object.hasOwnProperty.call(message, "clientMsgId"))
                     writer.uint32(/* id 7, wireType 0 =*/56).int64(message.clientMsgId);
+                if (message.syncOnly != null && $Object.hasOwnProperty.call(message, "syncOnly"))
+                    writer.uint32(/* id 8, wireType 0 =*/64).bool(message.syncOnly);
                 if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                     for (let i = 0; i < message.$unknowns.length; ++i)
                         writer.raw(message.$unknowns[i]);
@@ -10457,6 +10474,13 @@ export const im = $root.im = (() => {
                             message._clientMsgId = "clientMsgId";
                             continue;
                         }
+                    case 8: {
+                            if (wireType !== 0)
+                                break;
+                            message.syncOnly = reader.bool();
+                            message._syncOnly = "syncOnly";
+                            continue;
+                        }
                     }
                     reader.skipType(wireType, _depth, tag);
                     if (!reader.discardUnknown) {
@@ -10537,6 +10561,11 @@ export const im = $root.im = (() => {
                     if (!$util.isInteger(message.clientMsgId) && !(message.clientMsgId && $util.isInteger(message.clientMsgId.low) && $util.isInteger(message.clientMsgId.high)))
                         return "clientMsgId: integer|Long expected";
                 }
+                if (message.syncOnly != null && $Object.hasOwnProperty.call(message, "syncOnly")) {
+                    properties._syncOnly = 1;
+                    if (typeof message.syncOnly !== "boolean")
+                        return "syncOnly: boolean expected";
+                }
                 return null;
             };
 
@@ -10612,6 +10641,8 @@ export const im = $root.im = (() => {
                         message.clientMsgId = object.clientMsgId;
                     else if (typeof object.clientMsgId === "object")
                         message.clientMsgId = new $util.LongBits(object.clientMsgId.low >>> 0, object.clientMsgId.high >>> 0).toNumber();
+                if (object.syncOnly != null)
+                    message.syncOnly = $Boolean(object.syncOnly);
                 return message;
             };
 
@@ -10684,6 +10715,8 @@ export const im = $root.im = (() => {
                         object.clientMsgId = options.longs === $String ? $String(message.clientMsgId) : message.clientMsgId;
                     else
                         object.clientMsgId = options.longs === $String ? $util.Long.prototype.toString.call(message.clientMsgId) : options.longs === $Number ? new $util.LongBits(message.clientMsgId.low >>> 0, message.clientMsgId.high >>> 0).toNumber() : message.clientMsgId;
+                if (message.syncOnly != null && $Object.hasOwnProperty.call(message, "syncOnly"))
+                    object.syncOnly = message.syncOnly;
                 return object;
             };
 

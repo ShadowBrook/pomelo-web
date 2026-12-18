@@ -10,6 +10,7 @@ interface UserInfo {
   avatar: string;
   signature: string; // 个性签名
   email?: string;   // 已绑定邮箱（找回密码用；未绑定为空）
+  isAdmin?: boolean;
 }
 
 interface AuthState {
@@ -61,6 +62,7 @@ export const useAuthStore = create<AuthState>()(
               avatar: sameOriginMediaUrl(res.avatar || ''),
               signature: res.signature || '',
               email: res.email || '',
+              isAdmin: Boolean(res.isAdmin),
             },
             token: res.token,
             isLoggedIn: true,
@@ -85,6 +87,7 @@ export const useAuthStore = create<AuthState>()(
               avatar: sameOriginMediaUrl(avatar || ''),
               signature: '',
               email: email || '',
+              isAdmin: Boolean(res.isAdmin),
             },
             token: res.token,
             isLoggedIn: true,

@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { IMClient } from '@/sdk/client';
 import { ConnectionState, IncomingMessage, StatusUpdate, MsgType, StreamChunk } from '@/sdk/types';
-import type { FriendNotify, FriendDeleteNotify, GroupMessage, GroupMemberChangeNotify } from '@/sdk/types';
+import type { FriendNotify, FriendDeleteNotify, GroupMessage, GroupMemberChangeNotify, GroupSyncSignal } from '@/sdk/types';
 import { useChatStore, groupPullCursor, localInboxWatermark } from '@/stores/useChatStore';
 import { useConversationStore } from '@/stores/useConversationStore';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -35,6 +35,18 @@ export function getIMClient(): IMClient | null {
  * 不推进已读水位——已读回执由群 ACK 在用户查看消息后更新。
  */
 const MAX_CATCHUP_PAGES = 20;
+// 超大群轻量同步信令按群防抖合并窗口（ms），避免高频消息触发重叠拉取
+const GROUP_SYNC_DEBOUNCE_MS = 150;
+const groupSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function scheduleGroupSync(groupId: string): void {
+  if (groupSyncTimers.has(groupId)) return;
+  const timer = setTimeout(() => {
+    groupSyncTimers.delete(groupId);
+    syncGroupMessages(groupId);
+  }, GROUP_SYNC_DEBOUNCE_MS);
+  groupSyncTimers.set(groupId, timer);
+}
 
 export function syncGroupMessages(groupId: string): void {
   void (async () => {
@@ -212,6 +224,22 @@ export function useIMClient() {
 
     client.on('friendDeleted', (notify: FriendDeleteNotify) => {
       useFriendStore.getState().onFriendDeleted(notify);
+    });
+
+    // 超大群读扩散轻量信令：不含正文，合并防抖后触发增量拉取
+    client.on('groupSync', (signal: GroupSyncSignal) => {
+      const { groupId, seq, name } = signal;
+      const conv = useConversationStore.getState().conversations[groupId];
+      if (!conv) {
+        const groupName = name || useGroupStore.getState().groups[groupId]?.name || groupId;
+        useConversationStore.getState().createConversation(groupId, groupName, '', 'group');
+      }
+      if (seq > 0) {
+        const known = useChatStore.getState().messages[groupId] || [];
+        const maxSeq = known.reduce((m, item) => Math.max(m, item.seq || 0), 0);
+        if (maxSeq >= seq) return;
+      }
+      scheduleGroupSync(groupId);
     });
 
     // 群聊相关事件
